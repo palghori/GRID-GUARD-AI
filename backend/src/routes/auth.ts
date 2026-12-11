@@ -97,12 +97,14 @@ function extractToken(req: Request): string {
 }
 
 function setSessionCookie(res: Response, req: Request, token: string): void {
-  const isSecure = process.env.NODE_ENV === 'production' && (req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const isProd = process.env.NODE_ENV === 'production';
+  const isSecure = isProd || req.secure || req.headers['x-forwarded-proto'] === 'https';
   // Omit Max-Age / Expires so the browser treats this as an ephemeral session cookie
+  // Cross-site Cloudflare -> Railway requires SameSite=None; Secure in production
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'HttpOnly',
-    'SameSite=Lax',
+    isProd ? 'SameSite=None' : 'SameSite=Lax',
     'Path=/',
   ];
   if (isSecure) parts.push('Secure');
@@ -110,10 +112,16 @@ function setSessionCookie(res: Response, req: Request, token: string): void {
 }
 
 function clearSessionCookie(res: Response): void {
-  res.setHeader(
-    'Set-Cookie',
-    `${SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`
-  );
+  const isProd = process.env.NODE_ENV === 'production';
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'HttpOnly',
+    isProd ? 'SameSite=None' : 'SameSite=Lax',
+    'Path=/',
+    'Max-Age=0',
+  ];
+  if (isProd) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
 }
 
 function logSecurityEvent(userId: string, action: string, details: Record<string, any>): void {
