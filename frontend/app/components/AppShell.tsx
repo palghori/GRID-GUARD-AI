@@ -2,14 +2,24 @@
 
 import { createContext, useState, useEffect } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { API_BASE } from '../../lib/api'
+import {
+  fetchCurrentSession,
+  getCachedUser,
+  logoutCurrentSession,
+  registerTabLifecycle,
+  subscribeToSessionSync,
+  SessionUser,
+} from '../../lib/authClient'
 import {
   Activity, AlertTriangle, BarChart3, Bot, Box, ChevronDown, CloudRain, 
-  Database, Gauge, Layers3, Network, Settings, SlidersHorizontal, Users, Wrench, X, Zap
+  Database, Gauge, Layers3, Network, Radar, Settings, SlidersHorizontal, Users, Wrench, X, Zap
 } from 'lucide-react'
 
 const nav = [
   ['Command Center', Gauge, '/dashboard'], 
+  ['India Grid AI', Radar, '/india-intelligence'],
   ['Assets', Box, '/assets'], 
   ['Grid', Network, '/grid'], 
   ['Risk Analytics', BarChart3, '/risk-analytics'],
@@ -37,16 +47,67 @@ export const AppShellContext = createContext<{
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileNav, setMobileNav] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [authUser, setAuthUser] = useState<SessionUser | null>(null)
+  const [authChecked, setAuthChecked] = useState(false)
   const pathname = usePathname()
+  const router = useRouter()
 
-  // Sync notification count
+  const isPublicRoute = pathname === '/' || pathname === '/login'
+
   useEffect(() => {
+    const cleanupLifecycle = registerTabLifecycle()
+    let active = true
+
+    const verifySession = async () => {
+      const res = await fetchCurrentSession()
+      if (!active) return
+      const user = res?.user || null
+      setAuthUser(user)
+      setAuthChecked(true)
+      if (!user && !isPublicRoute) {
+        router.replace(`/login?next=${encodeURIComponent(pathname)}`)
+      }
+    }
+
+    verifySession()
+
+    const unsubscribe = subscribeToSessionSync((ev) => {
+      setAuthUser(ev.user)
+      if (ev.type === 'SIGNED_OUT' && !isPublicRoute) {
+        setAuthChecked(false)
+        router.replace(`/login?next=${encodeURIComponent(pathname)}`)
+      }
+    })
+
+    const interval = setInterval(() => {
+      if (!isPublicRoute) {
+        fetchCurrentSession().then((res) => {
+          if (!res?.user) {
+            setAuthUser(null)
+            router.replace(`/login?next=${encodeURIComponent(pathname)}`)
+          }
+        })
+      }
+    }, 20_000)
+
+    return () => {
+      active = false
+      cleanupLifecycle()
+      unsubscribe()
+      clearInterval(interval)
+    }
+  }, [pathname, router, isPublicRoute])
+
+  // Sync notification count only when authenticated
+  useEffect(() => {
+    if (isPublicRoute || !authUser) return
+
     const fetchNotifications = async () => {
       try {
         const savedDeleted = JSON.parse(localStorage.getItem('gridguard_deleted_notifs') || '[]')
         const savedRead = JSON.parse(localStorage.getItem('gridguard_read_notifs') || '[]')
         
-        const res = await fetch('http://localhost:4000/api/alerts').then(r => r.json())
+        const res = await fetch(`${API_BASE}/api/alerts`, { credentials: 'include' }).then(r => r.json())
         const allAlerts = res.data || []
         
         const activeAlerts = allAlerts.filter((n: any) => !savedDeleted.includes(n.alert_id))
@@ -57,7 +118,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         console.error('Failed to load notifications count', err)
       }
     }
-    
+
     fetchNotifications()
     
     const handleStorage = () => fetchNotifications()
@@ -68,11 +129,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener('storage', handleStorage)
       window.removeEventListener('gridguard_notifs_changed', handleStorage)
     }
-  }, [])
+  }, [isPublicRoute, authUser])
 
   // Determine active nav item from pathname (rough match)
   const getActiveLabel = () => {
     if (pathname === '/dashboard') return 'Command Center'
+    if (pathname.startsWith('/india-intelligence')) return 'India Grid AI'
     if (pathname.startsWith('/assets')) return 'Assets'
     if (pathname.startsWith('/grid')) return 'Grid'
     if (pathname.startsWith('/work-orders')) return 'Work Orders'
@@ -84,8 +146,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
   const activeLabel = getActiveLabel()
 
-  if (pathname === '/') {
+  if (isPublicRoute) {
     return <>{children}</>
+  }
+
+  if (!authChecked || !authUser) {
+    return (
+      <div className="min-h-screen bg-[#f4efe9] text-[#1c1215] flex flex-col items-center justify-center gap-3 font-sans">
+        <div className="w-10 h-10 rounded-full bg-[#3b1922] text-[#f4efe9] flex items-center justify-center animate-pulse">
+          <Zap size={18} />
+        </div>
+        <p className="text-sm font-medium text-[#5e4f53]">Verifying encrypted operator session...</p>
+      </div>
+    )
   }
 
   return (
@@ -118,13 +191,28 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
         
         <div className="sidebar-foot">
-          <Link href="/profile" className="operator-mini">
-            <div className="avatar">PG</div>
-            <div><strong>Pal Ghori</strong><span>Grid Operations</span></div>
+          <Link href={authUser ? '/profile' : '/login'} className="operator-mini">
+            <div className="avatar">{authUser ? authUser.name.slice(0, 2).toUpperCase() : 'PG'}</div>
+            <div>
+              <strong>{authUser ? authUser.name : 'Sign In (RBAC)'}</strong>
+              <span>{authUser ? authUser.role : 'Click to authenticate'}</span>
+            </div>
             <ChevronDown size={14} />
           </Link>
+          {authUser && (
+            <button
+              type="button"
+              onClick={async () => {
+                await logoutCurrentSession()
+                router.push('/login')
+              }}
+              className="mt-3 w-full text-xs font-medium py-1.5 px-3 rounded-full bg-[#f4efe9] border border-[#d5c9bc] text-[#3b1922] hover:bg-[#e6ddd2] transition-colors"
+            >
+              Sign Out Session
+            </button>
+          )}
           <div className="build">
-            Decision support prototype<br /><span>v0.8.14 · US-West region</span>
+            GridGuard Operations<br /><span>v1.0.0 · India Grid Region</span>
           </div>
         </div>
       </aside>

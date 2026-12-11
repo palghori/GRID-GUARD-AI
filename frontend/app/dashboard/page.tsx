@@ -1,4 +1,5 @@
 'use client'
+import { API_BASE } from '../../lib/api'
 
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -55,9 +56,9 @@ export default function Page() {
     async function loadData() {
       try {
         const [kpisRes, riskRes, alertsRes] = await Promise.all([
-          fetch(`http://localhost:4000/api/dashboard/kpis`).then(r => r.json()),
-          fetch(`http://localhost:4000/api/dashboard/fleet-risk`).then(r => r.json()),
-          fetch(`http://localhost:4000/api/alerts`).then(r => r.json()),
+          fetch(`${API_BASE}/api/dashboard/kpis`, { credentials: 'include' }).then(r => r.json()),
+          fetch(`${API_BASE}/api/dashboard/fleet-risk`, { credentials: 'include' }).then(r => r.json()),
+          fetch(`${API_BASE}/api/alerts`, { credentials: 'include' }).then(r => r.json()),
         ]);
         
         setKpis(kpisRes.kpis);
@@ -127,13 +128,13 @@ export default function Page() {
 
         <div className="dashboard-grid">
           <Panel title="Grid topology" eyebrow="2D FALLBACK VIEW" action={<Badge tone="neutral">3D twin unavailable</Badge>}>
-            <div className="topology-legend"><span><i className="legend-dot green" /> Healthy</span><span><i className="legend-dot amber" /> At risk</span><span><i className="legend-dot red" /> Critical</span></div><div className="topology"><svg viewBox="0 0 540 290" role="img" aria-label="Synthetic grid topology"><path d="M52 222 L140 166 L232 212 L320 142 L430 198 L495 110 M140 166 L172 76 L320 142 M232 212 L260 266 L430 198 M320 142 L355 55 L495 110" fill="none" stroke="#334052" strokeWidth="2" /><path d="M52 222 L140 166 L232 212 L320 142 L430 198 L495 110" fill="none" stroke="#5a6879" strokeWidth="1" strokeDasharray="5 6" />{[[52,222,'green','North'],[140,166,'red','Valley'],[232,212,'amber','South'],[320,142,'amber','East'],[430,198,'green','Cedar'],[495,110,'green','West'],[172,76,'green','Ridge'],[260,266,'green','Lake'],[355,55,'green','Pine']].map(([x,y,t,label]) => <g key={label as string} className="topo-node"><circle cx={x as number} cy={y as number} r="10" fill="#16202b" stroke={`var(--${t})`} strokeWidth="2" /><circle cx={x as number} cy={y as number} r="4" fill={`var(--${t})`} /><text x={(x as number) + 14} y={(y as number) + 4}>{label as string}</text></g>)}</svg><div className="topology-note"><Network size={15} /> Topology rendering</div></div>
+            <div className="topology-legend"><span><i className="legend-dot green" /> Healthy</span><span><i className="legend-dot amber" /> At risk</span><span><i className="legend-dot red" /> Critical</span></div><div className="topology"><svg viewBox="0 0 540 290" role="img" aria-label="Synthetic grid topology"><path d="M52 222 L140 166 L232 212 L320 142 L430 198 L495 110 M140 166 L172 76 L320 142 M232 212 L260 266 L430 198 M320 142 L355 55 L495 110" fill="none" stroke="#c9bbb0" strokeWidth="2" /><path d="M52 222 L140 166 L232 212 L320 142 L430 198 L495 110" fill="none" stroke="#8a797d" strokeWidth="1" strokeDasharray="5 6" />{[[52,222,'green','North'],[140,166,'red','Valley'],[232,212,'amber','South'],[320,142,'amber','East'],[430,198,'green','Cedar'],[495,110,'green','West'],[172,76,'green','Ridge'],[260,266,'green','Lake'],[355,55,'green','Pine']].map(([x,y,t,label]) => <g key={label as string} className="topo-node"><circle cx={x as number} cy={y as number} r="10" fill="#faf7f3" stroke={`var(--${t})`} strokeWidth="2" /><circle cx={x as number} cy={y as number} r="4" fill={`var(--${t})`} /><text x={(x as number) + 14} y={(y as number) + 4}>{label as string}</text></g>)}</svg><div className="topology-note"><Network size={15} /> Topology rendering</div></div>
           </Panel>
 
           <Panel title="Alert center" eyebrow="REQUIRES ATTENTION">
             <div className="alerts">{alerts.filter(a => !acknowledged.includes(a.alert_id)).slice(0, 4).map((alert) => <div className="alert-row" key={alert.alert_id}><span className={`alert-icon ${alert.severity === 'CRITICAL' ? 'red' : alert.severity === 'WARNING' ? 'amber' : 'blue'}`}><AlertTriangle size={15} /></span><div><strong>{alert.title}</strong><span>{alert.asset_id} · {new Date(alert.timestamp).toLocaleTimeString()}</span></div><button className="ack" onClick={() => {
               setAcknowledged([...acknowledged, alert.alert_id])
-              fetch(`http://localhost:4000/api/alerts/${alert.alert_id}/acknowledge`, { method: 'POST' })
+              fetch(`${API_BASE}/api/alerts/${alert.alert_id}/acknowledge`, { method: 'POST', credentials: 'include' })
               const savedRead = JSON.parse(localStorage.getItem('gridguard_read_notifs') || '[]')
               const nextRead = new Set([...savedRead, alert.alert_id])
               localStorage.setItem('gridguard_read_notifs', JSON.stringify(Array.from(nextRead)))

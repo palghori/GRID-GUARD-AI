@@ -3,11 +3,63 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Topbar from '../components/Topbar'
+import { API_BASE } from '../../lib/api'
 import {
   Activity, AlertTriangle, BarChart3, Bell, Bot, Box, Check, ChevronDown, ChevronRight,
   CloudRain, Cpu, Database, Gauge, HardHat, Layers3, MapPin, Menu, Network, Search,
-  Settings, ShieldCheck, SlidersHorizontal, Users, Wrench, X, Zap
+  Settings, ShieldCheck, SlidersHorizontal, Users, Wrench, X, Zap, Languages, Copy
 } from 'lucide-react'
+
+type LangCode = 'en' | 'hi' | 'gu'
+
+function buildFieldChecklist(order: any, lang: LangCode): string {
+  const asset = `${order.asset_id} (${order.asset_name || 'Substation Asset'})`
+  const crew = order.crew_name || 'Field Crew'
+  const note = order.notes || `${order.type} inspection required`
+
+  if (lang === 'hi') {
+    return [
+      `⚡ *GRIDGUARD AI - फील्ड कार्य निर्देश (${order.work_order_id})*`,
+      `📍 उपकरण: ${asset}`,
+      `👷 टीम: ${crew} | प्राथमिकता: ${order.priority}`,
+      `📋 कार्य: ${note}`,
+      ``,
+      `✅ *चेकलिस्ट (पोल/सबस्टेशन पर जांच करें):*`,
+      `1. सुरक्षा लॉकआउट और PPE किट जांचें।`,
+      `2. ट्रांसफॉर्मर ऑयल लेवल और सिलिका जेल ब्रीदर देखें।`,
+      `3. R / Y / B फेज करंट और न्यूट्रल क्लैंप तापमान मापें।`,
+      `4. कार्य पूरा होने के बाद फोटो लेकर कंट्रोल रूम को भेजें।`,
+    ].join('\n')
+  }
+
+  if (lang === 'gu') {
+    return [
+      `⚡ *GRIDGUARD AI - ફીલ્ડ વર્ક ચેકલિસ્ટ (${order.work_order_id})*`,
+      `📍 સાધન: ${asset}`,
+      `👷 ટીમ: ${crew} | પ્રાથમિકતા: ${order.priority}`,
+      `📋 કામગીરી: ${note}`,
+      ``,
+      `✅ *ચેકલિસ્ટ (સબસ્ટેશન/પોલ પર તપાસો):*`,
+      `1. સેફ્ટી લોકઆઉટ અને PPE કીટ તપાસો.`,
+      `2. ટ્રાન્સફોર્મર ઓઈલ લેવલ અને સિલિકા જેલ બ્રીધર જુઓ.`,
+      `3. R / Y / B ફેઝ કરંટ અને ન્યુટ્રલ ક્લેમ્પ તાપમાન માપો.`,
+      `4. કામ પૂર્ણ થયા પછી ફોટો પાડી કંટ્રોલ રૂમને મોકલો.`,
+    ].join('\n')
+  }
+
+  return [
+    `⚡ *GRIDGUARD AI - FIELD WORK ORDER (${order.work_order_id})*`,
+    `📍 Asset: ${asset}`,
+    `👷 Crew: ${crew} | Priority: ${order.priority}`,
+    `📋 Task: ${note}`,
+    ``,
+    `✅ *Field Checklist:*`,
+    `1. Verify LOTO isolation & PPE compliance before inspection.`,
+    `2. Check transformer oil level, breather silica gel & radiator fans.`,
+    `3. Measure R / Y / B phase currents & clamp temperature.`,
+    `4. Upload completion photo & status to close RCA timeline.`,
+  ].join('\n')
+}
 
 
 
@@ -22,13 +74,16 @@ export default function WorkOrders() {
   const [orders, setOrders] = useState<any[]>([])
   const [crews, setCrews] = useState<any[]>([])
   const [filter, setFilter] = useState('ALL')
+  const [selectedOrder, setSelectedOrder] = useState<any | null>(null)
+  const [lang, setLang] = useState<LangCode>('en')
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     async function fetchData() {
       try {
         const [ordersRes, crewsRes] = await Promise.all([
-          fetch(`http://localhost:4000/api/work-orders`).then(r => r.json()),
-          fetch(`http://localhost:4000/api/crews`).then(r => r.json())
+          fetch(`${API_BASE}/api/work-orders`, { credentials: 'include' }).then(r => r.json()),
+          fetch(`${API_BASE}/api/crews`, { credentials: 'include' }).then(r => r.json())
         ])
         setOrders(ordersRes.data || [])
         setCrews(crewsRes.data || [])
@@ -84,6 +139,7 @@ export default function WorkOrders() {
                     <th>STATUS</th>
                     <th>CREW</th>
                     <th>DUE DATE</th>
+                    <th>DISPATCH</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -102,7 +158,7 @@ export default function WorkOrders() {
                         <Badge tone={order.priority === 'CRITICAL' ? 'red' : order.priority === 'HIGH' ? 'amber' : 'neutral'}>
                           {order.priority}
                         </Badge>
-                        <span className="ml-2 text-sm text-slate-400">{order.type}</span>
+                        <span className="ml-2 text-sm text-[#5e4f53]">{order.type}</span>
                       </td>
                       <td>
                         <Badge tone={order.status === 'COMPLETED' ? 'green' : order.status === 'NEW' ? 'red' : 'blue'}>
@@ -111,10 +167,22 @@ export default function WorkOrders() {
                       </td>
                       <td>{order.crew_name || 'Unassigned'}</td>
                       <td>{order.due_date ? new Date(order.due_date).toLocaleDateString() : 'N/A'}</td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedOrder(order)
+                            setCopied(false)
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#ebe3da] border border-[#d5c9bc] text-xs text-[#3b1922] hover:border-[#3b1922]"
+                        >
+                          <Languages size={13} /> Checklist
+                        </button>
+                      </td>
                     </tr>
                   ))}
                   {filteredOrders.length === 0 && (
-                    <tr><td colSpan={6} className="text-center text-slate-400 py-8">No work orders match this filter.</td></tr>
+                    <tr><td colSpan={7} className="text-center text-[#5e4f53] py-8">No work orders match this filter.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -130,13 +198,13 @@ export default function WorkOrders() {
             </div>
             <div className="mt-4 space-y-4">
               {crews.map(crew => (
-                <div key={crew.crew_id} className="flex justify-between items-center p-3 bg-[#16202b] rounded border border-[#2a3441]">
+                <div key={crew.crew_id} className="flex justify-between items-center p-3 bg-[#ebe3da] rounded border border-[#ddd2c6]">
                   <div>
                     <div className="flex items-center">
-                      <HardHat size={14} className="mr-2 text-slate-400" />
+                      <HardHat size={14} className="mr-2 text-[#5e4f53]" />
                       <strong className="text-sm">{crew.crew_name}</strong>
                     </div>
-                    <div className="text-xs text-slate-400 mt-1">{crew.region} · {crew.specialty}</div>
+                    <div className="text-xs text-[#5e4f53] mt-1">{crew.region} · {crew.specialty}</div>
                   </div>
                   <Badge tone={crew.status === 'AVAILABLE' ? 'green' : crew.status === 'EN_ROUTE' ? 'blue' : 'amber'}>
                     {crew.status.replace('_', ' ')}
@@ -147,6 +215,69 @@ export default function WorkOrders() {
           </section>
         </div>
       </div>
+
+      {selectedOrder && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#faf7f3] border border-[#d5c9bc] rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[#3b1922] font-semibold text-sm">
+                <Languages size={16} /> Vernacular Field-Crew Checklist
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrder(null)}
+                className="text-[#5e4f53] hover:text-[#1c1215]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex gap-2">
+              {(
+                [
+                  ['en', 'English'],
+                  ['hi', 'हिन्दी (Hindi)'],
+                  ['gu', 'ગુજરાતી (Gujarati)'],
+                ] as const
+              ).map(([code, label]) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => {
+                    setLang(code)
+                    setCopied(false)
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                    lang === code
+                      ? 'bg-[#3b1922] text-[#f4efe9] border-[#3b1922]'
+                      : 'bg-[#f4efe9] text-[#3b2d31] border-[#d5c9bc]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <pre className="whitespace-pre-wrap text-xs leading-relaxed bg-[#f4efe9] border border-[#ddd2c6] rounded-xl p-4 text-[#1c1215] font-sans">
+              {buildFieldChecklist(selectedOrder, lang)}
+            </pre>
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(buildFieldChecklist(selectedOrder, lang))
+                  setCopied(true)
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#3b1922] hover:bg-[#281016] text-[#f4efe9] font-bold text-xs"
+              >
+                {copied ? <Check size={14} /> : <Copy size={14} />}
+                {copied ? 'Copied for WhatsApp' : 'Copy for WhatsApp'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   </>
 }

@@ -1,4 +1,5 @@
 'use client'
+import { API_BASE } from '../../lib/api'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -12,7 +13,7 @@ export default function IncidentsPage() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const res = await fetch(`http://localhost:4000/api/incidents`).then(r => r.json())
+        const res = await fetch(`${API_BASE}/api/incidents`, { credentials: 'include' }).then(r => r.json())
         setIncidents(res.data || [])
       } catch (err) {
         console.error('Error fetching incidents', err)
@@ -47,32 +48,32 @@ export default function IncidentsPage() {
           </div>
           <div className="mt-4 space-y-4">
             {incidents.map((inc) => (
-              <div key={inc.incident_id} className="p-4 bg-[#16202b] rounded border border-[#2a3441] flex gap-4">
-                <div className={`mt-1 p-2 rounded shrink-0 ${inc.incident_type === 'OUTAGE' ? 'bg-red-950 text-red-500' : 'bg-amber-950 text-amber-500'}`}>
+              <div key={inc.incident_id} className="p-4 bg-[#ebe3da] rounded border border-[#ddd2c6] flex gap-4">
+                <div className={`mt-1 p-2 rounded shrink-0 ${inc.incident_type === 'OUTAGE' ? 'bg-red-950 text-red-500' : 'bg-amber-950 text-[#3b1922]'}`}>
                   <AlertTriangle size={20} />
                 </div>
                 <div className="flex-1">
                   <div className="flex justify-between items-start">
                     <div>
                       <h3 className="text-sm font-bold">{(inc.incident_type || 'UNKNOWN').replace('_', ' ')}</h3>
-                      <div className="text-xs text-slate-400 mt-1 flex items-center gap-2">
+                      <div className="text-xs text-[#5e4f53] mt-1 flex items-center gap-2">
                         <Calendar size={12} /> {new Date(inc.timestamp).toLocaleString()}
                       </div>
                     </div>
-                    <span className={`text-xs font-bold px-2 py-1 rounded border ${inc.severity === 'CRITICAL' ? 'border-red-900 text-red-500 bg-red-950/30' : 'border-amber-900 text-amber-500 bg-amber-950/30'}`}>
+                    <span className={`text-xs font-bold px-2 py-1 rounded border ${inc.severity === 'CRITICAL' ? 'border-red-900 text-red-500 bg-red-950/30' : 'border-amber-900 text-[#3b1922] bg-amber-950/30'}`}>
                       {inc.severity}
                     </span>
                   </div>
-                  <div className="mt-3 text-sm text-slate-300 bg-[#0d141c] p-3 border border-[#1e2936] rounded">
-                    <strong>Asset Affected:</strong> <Link href={`/assets/${inc.asset_id}`} className="text-amber-500 hover:underline">{inc.asset_id}</Link>
+                  <div className="mt-3 text-sm text-[#3b2d31] bg-[#ebe3da] p-3 border border-[#ddd2c6] rounded">
+                    <strong>Asset Affected:</strong> <Link href={`/assets/${inc.asset_id}`} className="text-[#3b1922] hover:underline">{inc.asset_id}</Link>
                     <p className="mt-2">{inc.description}</p>
-                    <div className="mt-2 text-xs text-slate-500">Duration: {inc.duration_minutes} mins · Cost Impact: ${inc.estimated_cost_usd?.toLocaleString()}</div>
+                    <div className="mt-2 text-xs text-[#6e5d61]">Duration: {inc.duration_minutes} mins · Cost Impact: ${inc.estimated_cost_usd?.toLocaleString()}</div>
                   </div>
                 </div>
               </div>
             ))}
             {incidents.length === 0 && (
-              <div className="text-center text-slate-400 py-8">No historical incidents recorded.</div>
+              <div className="text-center text-[#5e4f53] py-8">No historical incidents recorded.</div>
             )}
           </div>
         </section>

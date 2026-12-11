@@ -1,7 +1,128 @@
 import { Router } from 'express';
 import { getDb } from '../database';
+import { getTelemetryStreamStatus, ingestHardwareReading } from '../services/telemetryStream';
+import { requireRole } from './auth';
 
 export const sensorsRouter = Router();
+
+// GET live Modbus-TCP & MQTT stream listener status
+sensorsRouter.get('/stream/status', (_req, res) => {
+  return res.json(getTelemetryStreamStatus());
+});
+
+// POST inject a hardware telemetry frame (simulates DTU Modbus/MQTT push)
+sensorsRouter.post('/stream/test-frame', requireRole(['ADMIN', 'OPERATOR']), (req, res) => {
+  const db = getDb();
+  const payload = req.body || {};
+  let assetId = payload.asset_id;
+  if (!assetId) {
+    const first = db.prepare("SELECT asset_id FROM assets WHERE asset_type = 'Transformer' LIMIT 1").get() as any;
+    assetId = first?.asset_id;
+  }
+  const ok = ingestHardwareReading({
+    asset_id: assetId,
+    temperature: payload.temperature ?? 44.2,
+    oil_temperature: payload.oil_temperature ?? 84.5,
+    hotspot_temperature: payload.hotspot_temperature ?? 94.0,
+    load_percent: payload.load_percent ?? 91.5,
+    current_unbalance: payload.current_unbalance ?? 11.4,
+    power_factor: payload.power_factor ?? 0.87,
+  });
+  if (!ok) {
+    return res.status(400).json({ error: 'Unable to ingest hardware frame; verify asset_id.' });
+  }
+  return res.status(201).json({ status: 'ingested', stream: getTelemetryStreamStatus() });
+});
+
+function parseCsvReadings(csvText: string): Record<string, any>[] {
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) return [];
+
+  const headers = lines[0].split(',').map((h) => h.trim());
+  return lines.slice(1).map((line) => {
+    const values = line.split(',').map((v) => v.trim());
+    const row: Record<string, any> = {};
+    headers.forEach((h, idx) => {
+      const val = values[idx];
+      if (val !== undefined && val !== '') {
+        row[h] = h === 'asset_id' || h === 'timestamp' ? val : Number(val);
+      }
+    });
+    return row;
+  });
+}
+
+// POST batch telemetry ingestion (JSON array or CSV string for DTU / Smart Meter onboarding)
+sensorsRouter.post('/ingest/batch', requireRole(['ADMIN', 'OPERATOR']), (req, res) => {
+  const db = getDb();
+  const { readings, csv } = req.body || {};
+
+  let rows: Record<string, any>[] = [];
+  if (Array.isArray(readings)) {
+    rows = readings;
+  } else if (typeof csv === 'string' && csv.trim().length > 0) {
+    rows = parseCsvReadings(csv);
+  } else {
+    return res.status(400).json({ error: 'Provide either a "readings" JSON array or a "csv" string.' });
+  }
+
+  if (rows.length === 0) {
+    return res.status(400).json({ error: 'No valid telemetry rows found in payload.' });
+  }
+
+  const checkAsset = db.prepare('SELECT asset_id FROM assets WHERE asset_id = ?');
+  const insertReading = db.prepare(
+    `INSERT INTO sensor_readings (
+      asset_id, timestamp, temperature, winding_temperature, hotspot_temperature,
+      oil_temperature, load_percent, current_a, voltage_kv, power_factor,
+      harmonic_distortion, current_unbalance, voltage_unbalance
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+
+  let ingested = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+
+  const runBatch = db.transaction((items: Record<string, any>[]) => {
+    items.forEach((r, idx) => {
+      const assetId = r.asset_id;
+      if (!assetId || !checkAsset.get(assetId)) {
+        skipped += 1;
+        errors.push(`Row ${idx + 1}: unknown or missing asset_id (${assetId || 'empty'})`);
+        return;
+      }
+      insertReading.run(
+        assetId,
+        r.timestamp || new Date().toISOString(),
+        r.temperature ?? null,
+        r.winding_temperature ?? null,
+        r.hotspot_temperature ?? null,
+        r.oil_temperature ?? null,
+        r.load_percent ?? null,
+        r.current_a ?? null,
+        r.voltage_kv ?? null,
+        r.power_factor ?? null,
+        r.harmonic_distortion ?? null,
+        r.current_unbalance ?? null,
+        r.voltage_unbalance ?? null
+      );
+      ingested += 1;
+    });
+  });
+
+  runBatch(rows);
+
+  return res.status(201).json({
+    status: 'ok',
+    ingested,
+    skipped,
+    errors: errors.slice(0, 10),
+    mode: 'LIVE_INGEST',
+  });
+});
 
 // GET sensor readings for an asset with time range
 sensorsRouter.get('/:assetId', (req, res) => {

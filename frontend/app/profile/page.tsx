@@ -1,11 +1,24 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Topbar from '../components/Topbar'
 import { User, Shield, Bell, Settings, LogOut, Key, Smartphone, Globe, Mail, MapPin } from 'lucide-react'
+import { API_BASE } from '../../lib/api'
+import {
+  ActiveSessionInfo,
+  fetchCurrentSession,
+  logoutAllSessions,
+  logoutCurrentSession,
+  SessionUser,
+} from '../../lib/authClient'
 
 export default function ProfilePage() {
+  const router = useRouter()
   const [activeTab, setActiveTab] = useState('overview')
+  const [user, setUser] = useState<SessionUser | null>(null)
+  const [sessions, setSessions] = useState<ActiveSessionInfo[]>([])
+  const [currentSid, setCurrentSid] = useState<string | null>(null)
   const [settings, setSettings] = useState({
     emailAlerts: true,
     smsAlerts: false,
@@ -18,6 +31,26 @@ export default function ProfilePage() {
   const toggleSetting = (key: keyof typeof settings) => {
     setSettings(prev => ({ ...prev, [key]: !prev[key] }))
   }
+
+  const loadSessions = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/sessions`, { credentials: 'include' })
+      if (res.ok) {
+        const json = await res.json()
+        setSessions(json.sessions || [])
+        setCurrentSid(json.current_session_id || null)
+      }
+    } catch {
+      // ignore if unauthenticated
+    }
+  }
+
+  useEffect(() => {
+    fetchCurrentSession().then((s) => {
+      setUser(s?.user || null)
+      if (s?.user) loadSessions()
+    })
+  }, [])
 
   return <>
     <main className="main-area">
@@ -57,14 +90,14 @@ export default function ProfilePage() {
             {activeTab === 'overview' && (
               <div className="settings-section animate-fade-in-up">
                 <h3>User Overview</h3>
-                <div className="flex items-center gap-6 mb-8 pb-8 border-b border-[#202c38]">
+                <div className="flex items-center gap-6 mb-8 pb-8 border-b border-[#e6ddd2]">
                   <div className="profile-avatar-large">PG</div>
                   <div>
-                    <h2 className="text-2xl font-bold text-white mb-1">Pal Ghori</h2>
-                    <p className="text-amber-500 font-semibold text-sm tracking-widest uppercase mb-2">Director, Grid Operations</p>
-                    <div className="flex items-center gap-4 text-xs text-slate-400">
-                      <span className="flex items-center gap-1"><MapPin size={14} /> US-West Region</span>
-                      <span className="flex items-center gap-1"><Mail size={14} /> pal.ghori@gridguard.ops</span>
+                    <h2 className="text-2xl font-bold text-[#1c1215] mb-1">{user ? user.name : 'Pal Ghori'}</h2>
+                    <p className="text-[#3b1922] font-semibold text-sm tracking-widest uppercase mb-2">{user ? `${user.role} · Grid Operations` : 'Director, Grid Operations'}</p>
+                    <div className="flex items-center gap-4 text-xs text-[#5e4f53]">
+                      <span className="flex items-center gap-1"><MapPin size={14} /> {user ? user.region : 'India Grid Region'}</span>
+                      <span className="flex items-center gap-1"><Mail size={14} /> {user ? user.email : 'admin@gridguard.in'}</span>
                     </div>
                   </div>
                 </div>
@@ -101,7 +134,7 @@ export default function ProfilePage() {
                 <div className="setting-row">
                   <div className="setting-info">
                     <h4>Weather Anomaly Warnings</h4>
-                    <p>Trigger alerts for extreme weather events (Storms, Heatwaves) in the US-West region.</p>
+                    <p>Trigger alerts for extreme weather events (Storms, Heatwaves) in the India Grid region.</p>
                   </div>
                   <div className={`toggle-switch ${settings.weatherAnomalies ? 'active' : ''}`} onClick={() => toggleSetting('weatherAnomalies')}>
                     <div className="toggle-knob" />
@@ -136,7 +169,7 @@ export default function ProfilePage() {
                 
                 <div className="setting-row">
                   <div className="setting-info">
-                    <h4 className="flex items-center gap-2"><Smartphone size={16} className="text-amber-500" /> Two-Factor Authentication</h4>
+                    <h4 className="flex items-center gap-2"><Smartphone size={16} className="text-[#3b1922]" /> Two-Factor Authentication</h4>
                     <p>Authenticator app is currently configured and required for login.</p>
                   </div>
                   <button className="button">Manage 2FA</button>
@@ -152,10 +185,52 @@ export default function ProfilePage() {
 
                 <div className="setting-row">
                   <div className="setting-info">
-                    <h4 className="flex items-center gap-2"><Globe size={16} /> Active Sessions</h4>
-                    <p>Mac OS • Chrome • San Francisco, CA (Current Session)<br/>IP: 192.168.1.105</p>
+                    <h4 className="flex items-center gap-2"><Globe size={16} /> Active Synchronized Sessions ({sessions.length})</h4>
+                    {sessions.length === 0 ? (
+                      <p>No active authenticated session. Sign in at /login to regulate and synchronize sessions.</p>
+                    ) : (
+                      <div className="space-y-2 mt-2">
+                        {sessions.map((s) => (
+                          <div key={s.session_id} className="text-xs bg-[#ebe3da] border border-[#ddd2c6] rounded-xl p-2.5 flex items-center justify-between gap-3">
+                            <div>
+                              <strong className="text-[#1c1215]">{s.email || s.user_id}</strong> ({s.role})
+                              {s.session_id === currentSid && <span className="ml-2 text-[#15803d] font-mono">[CURRENT]</span>}
+                              <div className="text-[#5e4f53] font-mono">IP: {s.ip_address} · Last active: {new Date(s.last_seen_at).toLocaleTimeString()}</div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await fetch(`${API_BASE}/api/auth/sessions/${s.session_id}`, {
+                                  method: 'DELETE',
+                                  credentials: 'include',
+                                })
+                                if (s.session_id === currentSid) {
+                                  await logoutCurrentSession()
+                                  router.push('/login')
+                                } else {
+                                  loadSessions()
+                                }
+                              }}
+                              className="text-xs text-[#9f1239] underline"
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <button className="button" style={{ color: 'var(--red)', borderColor: '#4a252a' }}>Terminate All Other Sessions</button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await logoutAllSessions()
+                      router.push('/login')
+                    }}
+                    className="button"
+                    style={{ color: 'var(--red)', borderColor: '#fecdd3' }}
+                  >
+                    Sign Out Everywhere
+                  </button>
                 </div>
               </div>
             )}
@@ -184,8 +259,16 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                <div className="setting-row mt-8 pt-6 border-t border-[#202c38]">
-                  <button className="button" style={{ color: 'var(--red)', borderColor: '#4a252a' }}>
+                <div className="setting-row mt-8 pt-6 border-t border-[#e6ddd2]">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await logoutCurrentSession()
+                      router.push('/login')
+                    }}
+                    className="button"
+                    style={{ color: 'var(--red)', borderColor: '#fecdd3' }}
+                  >
                     <LogOut size={16} /> Sign Out of Platform
                   </button>
                 </div>

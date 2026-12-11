@@ -1,4 +1,5 @@
 'use client'
+import { API_BASE } from '../../lib/api'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -20,7 +21,7 @@ export default function NotificationsPage() {
     const fetchNotifications = async () => {
       try {
         setLoading(true)
-        const res = await fetch('http://localhost:4000/api/alerts').then(r => r.json())
+        const res = await fetch(`${API_BASE}/api/alerts`, { credentials: 'include' }).then(r => r.json())
         const allAlerts = res.data || []
         // Filter out deleted ones immediately when setting state
         setNotifications(allAlerts.filter((n: any) => !savedDeleted.includes(n.alert_id)))
@@ -86,7 +87,7 @@ export default function NotificationsPage() {
 
         <div className="mt-8 animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
           {notifications.length === 0 ? (
-            <div className="p-12 text-center text-slate-500 bg-[#121a23] rounded border border-[#1e2936]">
+            <div className="p-12 text-center text-[#6e5d61] bg-[#121a23] rounded border border-[#ddd2c6]">
               <Bell size={32} className="mx-auto mb-4 opacity-50" />
               <h3>No new notifications</h3>
               <p>You're all caught up!</p>
@@ -96,8 +97,8 @@ export default function NotificationsPage() {
               {notifications.map((notif: any) => {
                 const isRead = readIds.has(notif.alert_id)
                 return (
-                  <div key={notif.alert_id || Math.random()} className={`p-4 bg-[#16202b] rounded border border-[#2a3441] flex gap-4 transition-all ${isRead ? 'opacity-60' : ''}`}>
-                    <div className={`mt-1 p-2 rounded shrink-0 ${notif.severity === 'CRITICAL' ? 'bg-red-950 text-red-500' : 'bg-amber-950 text-amber-500'}`}>
+                  <div key={notif.alert_id || Math.random()} className={`p-4 bg-[#ebe3da] rounded border border-[#ddd2c6] flex gap-4 transition-all ${isRead ? 'opacity-60' : ''}`}>
+                    <div className={`mt-1 p-2 rounded shrink-0 ${notif.severity === 'CRITICAL' ? 'bg-red-950 text-red-500' : 'bg-amber-950 text-[#3b1922]'}`}>
                       <Bell size={20} />
                     </div>
                     <div className="flex-1">
@@ -105,17 +106,17 @@ export default function NotificationsPage() {
                         {notif.message}
                         {!isRead && <span className="w-2 h-2 rounded-full bg-blue-500 inline-block"></span>}
                       </h3>
-                      <div className="text-xs text-slate-400 mt-1">
+                      <div className="text-xs text-[#5e4f53] mt-1">
                         {new Date(notif.timestamp).toLocaleString()}
                       </div>
                     </div>
                     <div className="flex flex-col gap-2 shrink-0">
                       {!isRead && (
-                        <button onClick={() => markAsRead(notif.alert_id)} className="text-xs bg-[#2a3441] hover:bg-blue-600 px-3 py-1 rounded transition-colors text-white flex items-center gap-1">
+                        <button onClick={() => markAsRead(notif.alert_id)} className="text-xs bg-[#2a3441] hover:bg-blue-600 px-3 py-1 rounded transition-colors text-[#1c1215] flex items-center gap-1">
                           <Check size={12} /> Mark Read
                         </button>
                       )}
-                      <button onClick={() => deleteNotification(notif.alert_id)} className="text-xs bg-[#2a3441] hover:bg-red-600 px-3 py-1 rounded transition-colors text-white flex items-center gap-1">
+                      <button onClick={() => deleteNotification(notif.alert_id)} className="text-xs bg-[#2a3441] hover:bg-red-600 px-3 py-1 rounded transition-colors text-[#1c1215] flex items-center gap-1">
                         <Trash2 size={12} /> Delete
                       </button>
                     </div>

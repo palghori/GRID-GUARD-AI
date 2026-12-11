@@ -23,7 +23,7 @@ async function fetchLiveWeather(lat: number, lng: number): Promise<WeatherData |
     const response = await fetch(url);
     if (!response.ok) return null;
 
-    const data = await response.json();
+    const data = (await response.json()) as any;
     const current = data.current;
 
     return {
@@ -73,18 +73,20 @@ weatherRouter.get('/asset/:assetId', async (req, res) => {
     }
   }
 
+  const resolvedWeather: WeatherData = weather!;
+
   // Cache the result
   db.prepare(
     `INSERT INTO weather_cache (latitude, longitude, timestamp, source, temperature_c, wind_speed_kmh, wind_direction, rain_mm, humidity, weather_code, severe_weather)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(asset.latitude, asset.longitude, new Date().toISOString(), weather.source,
-    weather.temperature_c, weather.wind_speed_kmh, weather.wind_direction,
-    weather.rain_mm, weather.humidity, weather.weather_code, weather.severe_weather);
+  ).run(asset.latitude, asset.longitude, new Date().toISOString(), resolvedWeather.source,
+    resolvedWeather.temperature_c, resolvedWeather.wind_speed_kmh, resolvedWeather.wind_direction,
+    resolvedWeather.rain_mm, resolvedWeather.humidity, resolvedWeather.weather_code, resolvedWeather.severe_weather);
 
   res.json({
     asset_id: req.params.assetId,
     region: asset.region,
-    ...weather,
+    ...resolvedWeather,
     timestamp: new Date().toISOString(),
     data_mode: 'DEMO',
   });

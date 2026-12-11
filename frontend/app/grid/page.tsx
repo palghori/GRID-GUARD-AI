@@ -21,7 +21,7 @@ export default function GridTwin() {
         <div className="top-status"><span><Network size={14} /> 3D Digital Twin</span></div>
       </header>
 
-      <div className="relative w-full h-full bg-[#070b10] overflow-hidden">
+      <div className="relative w-full h-full bg-[#faf7f3] overflow-hidden">
         <div className="w-full h-full overflow-auto">
           <div className="relative min-w-[1200px] min-h-[800px] w-full h-full flex items-center justify-center">
             {/* Abstract 3D Grid Mock representation */}
@@ -44,8 +44,8 @@ export default function GridTwin() {
           </defs>
 
           {/* Lines */}
-          <path d="M200 400 L400 300 L600 350 L800 200 L900 450 M400 300 L450 150 L600 350 M600 350 L700 500 L900 450" fill="none" stroke="#2a3441" strokeWidth="3" />
-          <path d="M450 150 L800 200" fill="none" stroke="#2a3441" strokeWidth="2" strokeDasharray="5 5" />
+          <path d="M200 400 L400 300 L600 350 L800 200 L900 450 M400 300 L450 150 L600 350 M600 350 L700 500 L900 450" fill="none" stroke="#d5c9bc" strokeWidth="3" />
+          <path d="M450 150 L800 200" fill="none" stroke="#d5c9bc" strokeWidth="2" strokeDasharray="5 5" />
 
           {/* Nodes */}
           {[
@@ -154,8 +154,8 @@ export default function GridTwin() {
 
                 {/* Label Pill */}
                 <g transform="translate(25, 5)">
-                  <rect x="0" y="-12" width={String(label).length * 7 + 10} height="20" fill="#070b10" fillOpacity="0.85" rx="10" border="1" stroke="#2a3441" />
-                  <text x="7" y="2" fill="#e7edf3" fontSize="10" className="font-semibold">{label as string}</text>
+                  <rect x="0" y="-12" width={String(label).length * 7 + 10} height="20" fill="#faf7f3" fillOpacity="0.85" rx="10" stroke="#d5c9bc" strokeWidth="1" />
+                  <text x="7" y="2" fill="#1c1215" fontSize="10" className="font-semibold">{label as string}</text>
                 </g>
               </g>
             )

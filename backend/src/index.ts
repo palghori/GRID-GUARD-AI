@@ -18,32 +18,76 @@ import { thresholdsRouter } from './routes/thresholds';
 import { healthRouter } from './routes/health';
 import { weatherRouter } from './routes/weather';
 import { dashboardRouter } from './routes/dashboard';
+import { indiaIntelligenceRouter } from './routes/indiaIntelligence';
+import { authRouter, ensureAuthUsersSeeded, requireAuth } from './routes/auth';
+import { startTelemetryListeners } from './services/telemetryStream';
+import {
+  createRateLimiter,
+  decryptEncryptedBody,
+  enforceCsrfOrigin,
+  getE2eePublicKeyInfo,
+} from './middleware/security';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// ─── Middleware ──────────────────────────────────────────────────────
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:3000', credentials: true }));
-app.use(express.json());
+const allowedOrigins = process.env.FRONTEND_URL
+  ? [process.env.FRONTEND_URL]
+  : ['http://localhost:3000', 'http://localhost:3005'];
+
+// ─── Security Middleware ─────────────────────────────────────────────
+app.disable('x-powered-by');
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+);
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-GG-Encrypted'],
+  })
+);
+app.use(createRateLimiter({ windowMs: 60_000, max: 300, message: 'Rate limit exceeded. Slow down requests.' }));
+app.use(enforceCsrfOrigin(allowedOrigins));
+app.use(express.json({ limit: '256kb' }));
+app.use(decryptEncryptedBody);
 app.use(morgan('short'));
 
 // ─── Initialize Database ────────────────────────────────────────────
 initializeDatabase();
+ensureAuthUsersSeeded();
 
 // ─── Routes ─────────────────────────────────────────────────────────
-app.use('/api/assets', assetsRouter);
-app.use('/api/sensors', sensorsRouter);
-app.use('/api/incidents', incidentsRouter);
-app.use('/api/work-orders', workOrdersRouter);
-app.use('/api/crews', crewsRouter);
-app.use('/api/alerts', alertsRouter);
-app.use('/api/thresholds', thresholdsRouter);
-app.use('/api/health-scores', healthRouter);
-app.use('/api/weather', weatherRouter);
-app.use('/api/dashboard', dashboardRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/assets', requireAuth, assetsRouter);
+app.use('/api/sensors', requireAuth, sensorsRouter);
+app.use('/api/incidents', requireAuth, incidentsRouter);
+app.use('/api/work-orders', requireAuth, workOrdersRouter);
+app.use('/api/crews', requireAuth, crewsRouter);
+app.use('/api/alerts', requireAuth, alertsRouter);
+app.use('/api/thresholds', requireAuth, thresholdsRouter);
+app.use('/api/health-scores', requireAuth, healthRouter);
+app.use('/api/weather', requireAuth, weatherRouter);
+app.use('/api/dashboard', requireAuth, dashboardRouter);
+app.use('/api/india', indiaIntelligenceRouter);
+
+app.get('/api/security/public-key', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(getE2eePublicKeyInfo());
+});
 
 // ─── System Status ──────────────────────────────────────────────────
 app.get('/api/status', (_req, res) => {
@@ -76,7 +120,8 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
 app.listen(PORT, () => {
   console.log(`\n⚡ GRIDGUARD Backend running on http://localhost:${PORT}`);
   console.log(`   📊 API: http://localhost:${PORT}/api/status`);
-  console.log(`   🔌 Mode: DEMO\n`);
+  console.log(`   🔌 Mode: LIVE + RBAC\n`);
+  startTelemetryListeners();
 });
 
 // Graceful shutdown

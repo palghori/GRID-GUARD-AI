@@ -1,0 +1,396 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
+import { getDb } from '../database';
+import { createRateLimiter, parseCookies } from '../middleware/security';
+
+export const authRouter = Router();
+
+const AUTH_SECRET = process.env.AUTH_SECRET || crypto.createHash('sha256').update('gridguard-india-rbac-secret-key').digest('hex');
+const SESSION_COOKIE_NAME = 'gg_session';
+const SESSION_TTL_MS = 12 * 3600_000; // 12 hours regulated session lifetime
+
+export type UserRole = 'ADMIN' | 'OPERATOR' | 'FIELD_ENGINEER';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  region: string;
+}
+
+const loginRateLimiter = createRateLimiter({
+  windowMs: 15 * 60_000,
+  max: 20,
+  message: 'Too many authentication attempts. Please wait 15 minutes and try again.',
+});
+
+function hashPassword(password: string, salt?: string): string {
+  const s = salt || crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, s, 32).toString('hex');
+  return `${s}:${derived}`;
+}
+
+function verifyPassword(password: string, stored: string): boolean {
+  const [salt, expectedHex] = stored.split(':');
+  if (!salt || !expectedHex) return false;
+  const derived = crypto.scryptSync(password, salt, 32);
+  const expected = Buffer.from(expectedHex, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+function signToken(payload: AuthUser & { sid: string }): string {
+  const exp = Date.now() + SESSION_TTL_MS;
+  const body = Buffer.from(JSON.stringify({ ...payload, exp })).toString('base64url');
+  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+export function verifyToken(token: string): (AuthUser & { sid: string; exp: number }) | null {
+  try {
+    const [body, sig] = token.split('.');
+    if (!body || !sig) return null;
+    const expectedSig = crypto.createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
+    if (sig.length !== expectedSig.length) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return null;
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!parsed.exp || parsed.exp < Date.now() || !parsed.sid) return null;
+
+    // Verify session is active and unrevoked in SQLite
+    const db = getDb();
+    const session = db
+      .prepare('SELECT session_id, expires_at, revoked_at, pending_revoke_at FROM sessions WHERE session_id = ?')
+      .get(parsed.sid) as any;
+    if (!session || session.revoked_at || new Date(session.expires_at).getTime() < Date.now()) {
+      return null;
+    }
+
+    if (session.pending_revoke_at) {
+      const deadline = new Date(session.pending_revoke_at).getTime();
+      if (Date.now() > deadline) {
+        db.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?').run(
+          new Date().toISOString(),
+          parsed.sid
+        );
+        return null;
+      }
+    }
+
+    db.prepare('UPDATE sessions SET last_seen_at = ?, pending_revoke_at = NULL WHERE session_id = ?').run(
+      new Date().toISOString(),
+      parsed.sid
+    );
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function extractToken(req: Request): string {
+  const cookies = parseCookies(req.headers.cookie);
+  if (cookies[SESSION_COOKIE_NAME]) {
+    return cookies[SESSION_COOKIE_NAME];
+  }
+  const authHeader = req.headers.authorization || '';
+  return authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+}
+
+function setSessionCookie(res: Response, req: Request, token: string): void {
+  const isSecure = process.env.NODE_ENV === 'production' && (req.secure || req.headers['x-forwarded-proto'] === 'https');
+  // Omit Max-Age / Expires so the browser treats this as an ephemeral session cookie
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'HttpOnly',
+    'SameSite=Lax',
+    'Path=/',
+  ];
+  if (isSecure) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookie(res: Response): void {
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`
+  );
+}
+
+function logSecurityEvent(userId: string, action: string, details: Record<string, any>): void {
+  try {
+    const db = getDb();
+    db.prepare(
+      `INSERT INTO audit_log (timestamp, user_id, action, entity_type, entity_id, details)
+       VALUES (?, ?, ?, 'AUTH_SESSION', ?, ?)`
+    ).run(new Date().toISOString(), userId, action, details.session_id || userId, JSON.stringify(details));
+  } catch {
+    // Non-fatal if audit_log unavailable
+  }
+}
+
+export function ensureAuthUsersSeeded(): void {
+  const db = getDb();
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('ADMIN','OPERATOR','FIELD_ENGINEER')),
+      region TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      session_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      role TEXT NOT NULL,
+      ip_address TEXT,
+      user_agent TEXT,
+      created_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      pending_revoke_at TEXT
+    );
+  `);
+
+  try {
+    db.exec('ALTER TABLE sessions ADD COLUMN pending_revoke_at TEXT');
+  } catch {
+    // Column already exists
+  }
+
+  const count = (db.prepare('SELECT COUNT(*) as c FROM users').get() as any)?.c || 0;
+  if (count === 0) {
+    const insert = db.prepare(
+      `INSERT INTO users (id, name, email, password_hash, role, region, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    );
+    const now = new Date().toISOString();
+    const defaultPass = hashPassword('GridGuard@2026');
+    insert.run('USR-ADMIN-01', 'Pal Ghori', 'admin@gridguard.in', defaultPass, 'ADMIN', 'Gujarat West Circle', now);
+    insert.run('USR-OP-02', 'Aarav Mehta', 'operator@gridguard.in', defaultPass, 'OPERATOR', 'Ahmedabad 33kV Zone', now);
+    insert.run('USR-FE-03', 'Rohan Patel', 'field@gridguard.in', defaultPass, 'FIELD_ENGINEER', 'Substation North', now);
+  }
+}
+
+export function requireAuth(req: Request, res: Response, next: NextFunction) {
+  const token = extractToken(req);
+  const sessionUser = token ? verifyToken(token) : null;
+  if (!sessionUser) {
+    clearSessionCookie(res);
+    return res.status(401).json({ error: 'Active authenticated session required. Sign in at /login.' });
+  }
+  (req as any).user = sessionUser;
+  return next();
+}
+
+export function requireRole(allowedRoles: UserRole[]) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const token = extractToken(req);
+    const user = token ? verifyToken(token) : null;
+    if (!user) {
+      clearSessionCookie(res);
+      return res.status(401).json({ error: 'Authentication required. Sign in at /login.' });
+    }
+    if (!allowedRoles.includes(user.role)) {
+      return res.status(403).json({
+        error: `Access denied for role ${user.role}. Required: ${allowedRoles.join(' or ')}`,
+      });
+    }
+    (req as any).user = user;
+    return next();
+  };
+}
+
+authRouter.post('/login', loginRateLimiter, (req, res) => {
+  ensureAuthUsersSeeded();
+  const db = getDb();
+  const { email, password } = req.body || {};
+
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required.' });
+  }
+
+  const row = db.prepare('SELECT * FROM users WHERE lower(email) = lower(?)').get(String(email).trim()) as any;
+  if (!row || !verifyPassword(String(password), row.password_hash)) {
+    logSecurityEvent(String(email), 'LOGIN_FAILED', { ip: req.ip, e2ee: Boolean((req as any).isE2eeVerified) });
+    return res.status(401).json({ error: 'Invalid credentials.' });
+  }
+
+  const sid = `SES-${crypto.randomBytes(16).toString('hex')}`;
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
+
+  db.prepare(
+    `INSERT INTO sessions (session_id, user_id, role, ip_address, user_agent, created_at, last_seen_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    sid,
+    row.id,
+    row.role,
+    req.ip || req.socket.remoteAddress || 'unknown',
+    String(req.headers['user-agent'] || 'unknown').slice(0, 200),
+    now.toISOString(),
+    now.toISOString(),
+    expiresAt
+  );
+
+  const user: AuthUser = {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    region: row.region,
+  };
+
+  const token = signToken({ ...user, sid });
+  setSessionCookie(res, req, token);
+  logSecurityEvent(row.id, 'LOGIN_SUCCESS', {
+    session_id: sid,
+    role: row.role,
+    e2ee: Boolean((req as any).isE2eeVerified),
+  });
+
+  return res.json({
+    user,
+    session: {
+      session_id: sid,
+      expires_at: expiresAt,
+      e2ee_verified: Boolean((req as any).isE2eeVerified),
+    },
+  });
+});
+
+authRouter.get('/me', (req, res) => {
+  const token = extractToken(req);
+  const user = token ? verifyToken(token) : null;
+  if (!user) {
+    clearSessionCookie(res);
+    return res.status(401).json({ error: 'Invalid, revoked, or expired session.' });
+  }
+  const db = getDb();
+  const session = db
+    .prepare('SELECT session_id, created_at, last_seen_at, expires_at FROM sessions WHERE session_id = ?')
+    .get(user.sid);
+  return res.json({
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      region: user.region,
+    },
+    session,
+  });
+});
+
+authRouter.get('/sessions', requireAuth, (req, res) => {
+  const db = getDb();
+  const currentUser = (req as any).user as AuthUser & { sid: string };
+
+  const rows =
+    currentUser.role === 'ADMIN'
+      ? db
+          .prepare(
+            `SELECT s.session_id, s.user_id, u.name, u.email, s.role, s.ip_address, s.user_agent, s.created_at, s.last_seen_at, s.expires_at
+             FROM sessions s JOIN users u ON s.user_id = u.id
+             WHERE s.revoked_at IS NULL AND s.expires_at > ?
+             ORDER BY s.last_seen_at DESC`
+          )
+          .all(new Date().toISOString())
+      : db
+          .prepare(
+            `SELECT session_id, user_id, role, ip_address, user_agent, created_at, last_seen_at, expires_at
+             FROM sessions
+             WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+             ORDER BY last_seen_at DESC`
+          )
+          .all(currentUser.id, new Date().toISOString());
+
+  return res.json({ current_session_id: currentUser.sid, sessions: rows });
+});
+
+authRouter.post('/logout', (req, res) => {
+  const token = extractToken(req);
+  const user = token ? verifyToken(token) : null;
+  if (user?.sid) {
+    const db = getDb();
+    db.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?').run(
+      new Date().toISOString(),
+      user.sid
+    );
+    logSecurityEvent(user.id, 'LOGOUT', { session_id: user.sid });
+  }
+  clearSessionCookie(res);
+  return res.json({ status: 'logged_out' });
+});
+
+// Called on tab/browser close via keepalive fetch; revokes session after 3s grace unless a page reload cancels it
+authRouter.post('/close-signal', (req, res) => {
+  const token = extractToken(req);
+  const user = token ? verifyToken(token) : null;
+  if (user?.sid) {
+    const db = getDb();
+    const graceDeadline = new Date(Date.now() + 3000).toISOString();
+    db.prepare('UPDATE sessions SET pending_revoke_at = ? WHERE session_id = ? AND revoked_at IS NULL').run(
+      graceDeadline,
+      user.sid
+    );
+    const sid = user.sid;
+    const uid = user.id;
+    setTimeout(() => {
+      try {
+        const innerDb = getDb();
+        const row = innerDb
+          .prepare('SELECT pending_revoke_at, revoked_at FROM sessions WHERE session_id = ?')
+          .get(sid) as any;
+        if (row && !row.revoked_at && row.pending_revoke_at) {
+          innerDb.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?').run(
+            new Date().toISOString(),
+            sid
+          );
+          logSecurityEvent(uid, 'AUTO_TERMINATED_ON_CLOSE', { session_id: sid });
+        }
+      } catch {
+        // ignore shutdown errors
+      }
+    }, 3500);
+  }
+  return res.json({ status: 'scheduled' });
+});
+
+authRouter.post('/logout-all', requireAuth, (req, res) => {
+  const db = getDb();
+  const currentUser = (req as any).user as AuthUser & { sid: string };
+  const now = new Date().toISOString();
+  const result = db
+    .prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
+    .run(now, currentUser.id);
+  clearSessionCookie(res);
+  logSecurityEvent(currentUser.id, 'LOGOUT_ALL', { revoked_count: result.changes });
+  return res.json({ status: 'logged_out_all', revoked_count: result.changes });
+});
+
+authRouter.delete('/sessions/:sessionId', requireAuth, (req, res) => {
+  const db = getDb();
+  const currentUser = (req as any).user as AuthUser & { sid: string };
+  const targetId = req.params.sessionId;
+  const target = db.prepare('SELECT session_id, user_id FROM sessions WHERE session_id = ?').get(targetId) as any;
+  if (!target) {
+    return res.status(404).json({ error: 'Session not found.' });
+  }
+  if (target.user_id !== currentUser.id && currentUser.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Forbidden: cannot revoke another user session.' });
+  }
+  db.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?').run(
+    new Date().toISOString(),
+    targetId
+  );
+  if (targetId === currentUser.sid) {
+    clearSessionCookie(res);
+  }
+  logSecurityEvent(currentUser.id, 'REVOKE_SESSION', { revoked_session_id: targetId });
+  return res.json({ status: 'revoked', session_id: targetId });
+});

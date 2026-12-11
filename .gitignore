@@ -20,6 +20,7 @@ data/*.db-shm
 frontend/.next/
 backend/dist/
 *.js.map
+*.tsbuildinfo
 
 # IDE
 .vscode/

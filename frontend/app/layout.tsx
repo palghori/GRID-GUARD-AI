@@ -8,14 +8,14 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 const playfair = Playfair_Display({ subsets: ['latin'], variable: '--font-playfair' })
 
 export const metadata: Metadata = {
-  title: 'GridGuard | Operations Command Center',
-  description: 'GridGuard decision support prototype for utility asset risk and maintenance operations.',
-  generator: 'v0.app',
+  title: 'GridGuard AI | Predictive Grid & Transformer Intelligence for India',
+  description:
+    'Prevent distribution transformer burnouts, triangulate AT&C losses, and automate regulatory RCA for Indian DISCOMs, industrial parks, and microgrids.',
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'dark',
-  themeColor: '#0b1118',
+  colorScheme: 'light',
+  themeColor: '#f4efe9',
   width: 'device-width',
   initialScale: 1,
 }

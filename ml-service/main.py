@@ -28,6 +28,7 @@ from typing import Optional
 from models.failure_predictor import FailurePredictor
 from models.anomaly_detector import AnomalyDetector
 from models.risk_engine import RiskEngine
+from models.india_grid_intelligence import analyze_atc_theft, analyze_surgical_load_advisor
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("gridguard-ml")
@@ -240,6 +241,26 @@ async def model_info():
         "data_mode": "DEMO",
         "disclaimer": "All metrics are computed on synthetic demo data.",
     }
+
+
+@app.get("/india/atc-theft")
+def get_india_atc_theft():
+    """AT&C Loss & Power-Theft vs. Technical-Fault Triangulation."""
+    try:
+        return analyze_atc_theft(DB_PATH)
+    except Exception as e:
+        logger.error(f"AT&C analysis failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/india/surgical-advisor")
+def get_india_surgical_advisor():
+    """Heatwave + Phase-Unbalance Surgical Load Advisor."""
+    try:
+        return analyze_surgical_load_advisor(DB_PATH)
+    except Exception as e:
+        logger.error(f"Surgical advisor failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 def _store_prediction(asset_id: str, result: dict):
