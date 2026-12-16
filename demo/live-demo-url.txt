@@ -1,2 +1,2 @@
-https://gridguard-ai-demo.vercel.app
-(Please replace this placeholder with your actual deployed Vercel, Netlify, or Render live URL prior to submission)
+https://grid-guard-ai.pages.dev
+Backend API: https://grid-guard-ai-1.onrender.com

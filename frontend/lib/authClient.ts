@@ -134,9 +134,12 @@ export function broadcastSessionChange(type: 'SIGNED_IN' | 'SIGNED_OUT', user: S
   }
 
   try {
-    const channel = new BroadcastChannel(CHANNEL_NAME)
-    channel.postMessage({ type, user, ts: Date.now() })
-    channel.close()
+    const BroadcastChannelCtor = typeof window !== 'undefined' ? window.BroadcastChannel : undefined
+    if (BroadcastChannelCtor) {
+      const channel = new BroadcastChannelCtor(CHANNEL_NAME)
+      channel.postMessage({ type, user, ts: Date.now() })
+      channel.close()
+    }
   } catch {
     // BroadcastChannel unsupported fallback
   }
@@ -152,10 +155,13 @@ export function subscribeToSessionSync(
 
   let channel: BroadcastChannel | null = null
   try {
-    channel = new BroadcastChannel(CHANNEL_NAME)
-    channel.onmessage = (ev) => {
-      if (ev?.data?.type) {
-        onSync({ type: ev.data.type, user: ev.data.user || null })
+    const BroadcastChannelCtor = typeof window !== 'undefined' ? window.BroadcastChannel : undefined
+    if (BroadcastChannelCtor) {
+      channel = new BroadcastChannelCtor(CHANNEL_NAME)
+      channel.onmessage = (ev) => {
+        if (ev?.data?.type) {
+          onSync({ type: ev.data.type, user: ev.data.user || null })
+        }
       }
     }
   } catch {

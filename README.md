@@ -28,7 +28,7 @@ It combines an industry-ready public portal (with an interactive **₹ ROI Calcu
 ## ✨ Implemented Features
 
 ### 1. Public Industry Website (`/`)
-- Editorial warm-alabaster & deep-burgundy design with a floating capsule navigation bar and multi-slide architectural hero showcase.
+- Luxe Minimal off-white (`#f5f5f5`) & deep burgundy (`#511f1f`) design with a floating frosted navigation bar, tilted hero showcase carousel, capability cards, alternating craft split, split-media FAQ, and brand footer.
 - **Interactive ₹ ROI & DT-Burnout Savings Calculator (`RoiCalculator.tsx`):** Estimates annual `₹` CapEx & downtime savings, burnouts prevented, and SAIDI outage hours avoided from transformer count, failure rate, replacement cost, and peak ambient temperature.
 - **30-Day Substation Pilot Intake (`PilotRequestForm.tsx`):** Submits encrypted pilot requests directly to SQLite (`POST /api/india/pilot-requests`).
 - **Mandatory Sign-In Gates:** All control-panel CTAs redirect unauthenticated visitors to `/login?next=<target>`.
@@ -128,6 +128,15 @@ pnpm start -p 3005   # Or `pnpm dev` for development mode on http://localhost:30
 | `ADMIN` | `admin@gridguard.in` | `GridGuard@2026` |
 | `OPERATOR` | `operator@gridguard.in` | `GridGuard@2026` |
 | `FIELD_ENGINEER` | `field@gridguard.in` | `GridGuard@2026` |
+
+---
+
+## 🌐 Live Deployment
+
+| Service | Platform | URL |
+|---|---|---|
+| **Frontend (Next.js App)** | Cloudflare Pages | https://grid-guard-ai.pages.dev |
+| **Backend API (Express + SQLite)** | Render | https://grid-guard-ai-1.onrender.com |
 
 ---
 
