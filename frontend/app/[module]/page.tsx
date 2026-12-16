@@ -26,7 +26,7 @@ export default function ModuleLockedPage({ params }: { params: { module: string 
           {/* Decorative background glow */}
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-32 bg-amber-500/20 blur-[50px] rounded-full pointer-events-none" />
           
-          <div className="w-16 h-16 bg-[#f5f5f5] border border-[#dbdbdb] rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-inner relative z-10">
+          <div className="w-16 h-16 bg-[#f5f5f5] border border-[#dbdbdb] rounded-xl flex items-center justify-center mx-auto mb-6 shadow-inner relative z-10">
             <Lock size={28} className="text-[#511f1f]" />
           </div>
           

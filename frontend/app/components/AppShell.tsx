@@ -206,7 +206,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 await logoutCurrentSession()
                 router.push('/login')
               }}
-              className="mt-3 w-full text-xs font-medium py-1.5 px-3 rounded-full bg-[#f5f5f5] border border-[#dbdbdb] text-[#511f1f] hover:bg-[#e4e4e4] transition-colors"
+              className="mt-3 w-full text-xs font-medium py-1.5 px-3 rounded-lg bg-[#f5f5f5] border border-[#dbdbdb] text-[#511f1f] hover:bg-[#e4e4e4] transition-colors"
             >
               Sign Out Session
             </button>

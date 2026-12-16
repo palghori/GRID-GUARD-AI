@@ -38,7 +38,7 @@ export default function PilotRequestForm() {
         {/* Left: Warm Cream Split Form (Webild ContactSplitForm style) */}
         <div className="bg-[#ffffff]/80 border border-[#dbdbdb] rounded-xl p-7 md:p-10 flex flex-col justify-center">
           <div className="flex flex-col items-center text-center gap-2 mb-7">
-            <span className="px-3.5 py-1 rounded-full text-xs font-medium bg-[#f5f5f5] text-[#511f1f] border border-[#dbdbdb]">
+            <span className="px-3.5 py-1 rounded-md text-xs font-medium bg-[#f5f5f5] text-[#511f1f] border border-[#dbdbdb]">
               30-Day Substation Pilot
             </span>
             <h2 className="font-sans text-3xl md:text-4xl font-semibold tracking-tight text-[#1c1c1c] leading-[1.15]">
@@ -133,7 +133,7 @@ export default function PilotRequestForm() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-2 bg-[#511f1f] hover:bg-[#3e1717] text-[#f5f5f5] font-medium py-3.5 px-6 rounded-full transition-all text-sm disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 bg-[#511f1f] hover:bg-[#3e1717] text-[#f5f5f5] font-medium py-3.5 px-6 rounded-lg transition-all text-sm disabled:opacity-50"
               >
                 {submitting ? 'Submitting...' : 'Start Substation Pilot'} <Send size={15} />
               </button>

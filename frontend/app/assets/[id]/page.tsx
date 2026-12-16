@@ -170,7 +170,7 @@ export default function AssetProfile() {
                       <li key={idx} className="flex items-center justify-between text-sm">
                         <span className="capitalize">{feature.feature.replace('_', ' ')}</span>
                         <div className="flex items-center w-32">
-                          <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                          <div className="h-1.5 w-full bg-[#e4e4e4] rounded-full overflow-hidden">
                             <div className="h-full bg-red-500" style={{ width: `${Math.min(100, feature.importance * 100)}%` }} />
                           </div>
                         </div>

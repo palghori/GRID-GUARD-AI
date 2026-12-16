@@ -218,7 +218,7 @@ export default function WorkOrders() {
 
       {selectedOrder && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#ffffff] border border-[#dbdbdb] rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+          <div className="bg-[#ffffff] border border-[#dbdbdb] rounded-xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-[#511f1f] font-semibold text-sm">
                 <Languages size={16} /> Vernacular Field-Crew Checklist

@@ -178,7 +178,7 @@ export default function RoiCalculator() {
             </div>
 
             <div className="grid grid-cols-2 gap-3.5 mt-7">
-              <div className="p-4 rounded-2xl bg-[#2a1118]/90 border border-[#542834]">
+              <div className="p-4 rounded-lg bg-[#3e1717] border border-[#6e3333]">
                 <div className="flex items-center gap-1.5 text-[#f2c6a0] text-[11px] font-mono mb-1">
                   <ShieldCheck size={13} /> PREVENTED
                 </div>
@@ -190,7 +190,7 @@ export default function RoiCalculator() {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#2a1118]/90 border border-[#542834]">
+              <div className="p-4 rounded-lg bg-[#3e1717] border border-[#6e3333]">
                 <div className="flex items-center gap-1.5 text-[#bfe0ea] text-[11px] font-mono mb-1">
                   <Clock size={13} /> HOURS SAVED
                 </div>
@@ -203,7 +203,7 @@ export default function RoiCalculator() {
               </div>
             </div>
 
-            <div className="mt-4 p-4 rounded-2xl bg-[#2a1118]/65 border border-[#542834] flex items-start gap-3">
+            <div className="mt-4 p-4 rounded-lg bg-[#3e1717]/80 border border-[#6e3333] flex items-start gap-3">
               <Flame size={17} className="text-[#ffaa70] shrink-0 mt-0.5" />
               <p className="text-xs text-[#e7dad6] leading-relaxed">
                 At <strong className="text-white">{peakAmbientC}°C</strong> ambient peak, winding insulation ages exponentially. Early phase balancing keeps feeders online without blackouts.
