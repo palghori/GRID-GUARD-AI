@@ -36,12 +36,12 @@ export default function PilotRequestForm() {
     <section id="pilot" className="py-20 px-6 max-w-6xl mx-auto font-sans">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
         {/* Left: Warm Cream Split Form (Webild ContactSplitForm style) */}
-        <div className="bg-[#ebe3da]/80 border border-[#ddd2c6] rounded-3xl p-7 md:p-10 flex flex-col justify-center">
+        <div className="bg-[#EAECE8]/80 border border-[#D5D9D2] rounded-sm p-7 md:p-10 flex flex-col justify-center">
           <div className="flex flex-col items-center text-center gap-2 mb-7">
-            <span className="px-3.5 py-1 rounded-full text-xs font-medium bg-[#f4efe9] text-[#3b1922] border border-[#d8cec3]">
+            <span className="px-3.5 py-1 rounded-full text-xs font-medium bg-[#F4F5F3] text-[#0F3D33] border border-[#D5D9D2]">
               30-Day Substation Pilot
             </span>
-            <h2 className="font-sans text-3xl md:text-4xl font-semibold tracking-tight text-[#1c1215] leading-[1.15]">
+            <h2 className="font-sans text-3xl md:text-4xl font-semibold tracking-tight text-[#141816] leading-[1.15]">
               Deploy on One Feeder Circle
             </h2>
             <p className="text-sm md:text-base text-[#5e4f53] max-w-md">
@@ -50,15 +50,15 @@ export default function PilotRequestForm() {
           </div>
 
           {submitted ? (
-            <div className="bg-[#f4efe9] border border-[#d8cec3] rounded-2xl p-8 text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-[#3b1922] text-[#f4efe9] flex items-center justify-center mx-auto">
+            <div className="bg-[#F4F5F3] border border-[#D5D9D2] rounded-sm p-8 text-center space-y-3">
+              <div className="w-12 h-12 rounded-full bg-[#0F3D33] text-[#F4F5F3] flex items-center justify-center mx-auto">
                 <CheckCircle2 size={24} />
               </div>
-              <h3 className="font-sans text-xl font-semibold text-[#1c1215]">Pilot Request Recorded</h3>
+              <h3 className="font-sans text-xl font-semibold text-[#141816]">Pilot Request Recorded</h3>
               <p className="text-sm text-[#5e4f53]">
-                Thank you, <strong className="text-[#1c1215]">{orgName}</strong>. We have logged your onboarding brief for{' '}
-                <strong className="text-[#1c1215]">{dtCount}</strong> and will reach out at{' '}
-                <strong className="text-[#3b1922]">{email}</strong>.
+                Thank you, <strong className="text-[#141816]">{orgName}</strong>. We have logged your onboarding brief for{' '}
+                <strong className="text-[#141816]">{dtCount}</strong> and will reach out at{' '}
+                <strong className="text-[#0F3D33]">{email}</strong>.
               </p>
               <button
                 type="button"
@@ -68,7 +68,7 @@ export default function PilotRequestForm() {
                   setEmail('')
                   setNotes('')
                 }}
-                className="text-xs font-medium text-[#3b1922] underline pt-2"
+                className="text-xs font-medium text-[#0F3D33] underline pt-2"
               >
                 Submit another request
               </button>
@@ -82,7 +82,7 @@ export default function PilotRequestForm() {
                 aria-label="Utility or Organization Name"
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
-                className="w-full px-5 py-3.5 text-sm bg-[#f4efe9] border border-[#d8cec3] rounded-2xl text-[#1c1215] placeholder:text-[#7c6d71] focus:outline-none focus:border-[#3b1922]"
+                className="w-full px-5 py-3.5 text-sm bg-[#F4F5F3] border border-[#D5D9D2] rounded-sm text-[#141816] placeholder:text-[#7c6d71] focus:outline-none focus:border-[#0F3D33]"
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -90,7 +90,7 @@ export default function PilotRequestForm() {
                   aria-label="Segment"
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
-                  className="w-full px-4 py-3.5 text-sm bg-[#f4efe9] border border-[#d8cec3] rounded-2xl text-[#1c1215] focus:outline-none focus:border-[#3b1922]"
+                  className="w-full px-4 py-3.5 text-sm bg-[#F4F5F3] border border-[#D5D9D2] rounded-sm text-[#141816] focus:outline-none focus:border-[#0F3D33]"
                 >
                   <option>State DISCOM / Utility</option>
                   <option>Industrial Park / SEZ</option>
@@ -102,7 +102,7 @@ export default function PilotRequestForm() {
                   aria-label="Transformer Scale"
                   value={dtCount}
                   onChange={(e) => setDtCount(e.target.value)}
-                  className="w-full px-4 py-3.5 text-sm bg-[#f4efe9] border border-[#d8cec3] rounded-2xl text-[#1c1215] focus:outline-none focus:border-[#3b1922]"
+                  className="w-full px-4 py-3.5 text-sm bg-[#F4F5F3] border border-[#D5D9D2] rounded-sm text-[#141816] focus:outline-none focus:border-[#0F3D33]"
                 >
                   <option>Under 100 DTs</option>
                   <option>100 - 500 DTs</option>
@@ -118,7 +118,7 @@ export default function PilotRequestForm() {
                 aria-label="Work Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-5 py-3.5 text-sm bg-[#f4efe9] border border-[#d8cec3] rounded-2xl text-[#1c1215] placeholder:text-[#7c6d71] focus:outline-none focus:border-[#3b1922]"
+                className="w-full px-5 py-3.5 text-sm bg-[#F4F5F3] border border-[#D5D9D2] rounded-sm text-[#141816] placeholder:text-[#7c6d71] focus:outline-none focus:border-[#0F3D33]"
               />
 
               <textarea
@@ -127,13 +127,13 @@ export default function PilotRequestForm() {
                 aria-label="Project details"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-5 py-3.5 text-sm bg-[#f4efe9] border border-[#d8cec3] rounded-2xl text-[#1c1215] placeholder:text-[#7c6d71] focus:outline-none focus:border-[#3b1922] resize-none"
+                className="w-full px-5 py-3.5 text-sm bg-[#F4F5F3] border border-[#D5D9D2] rounded-sm text-[#141816] placeholder:text-[#7c6d71] focus:outline-none focus:border-[#0F3D33] resize-none"
               />
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-2 bg-[#3b1922] hover:bg-[#281016] text-[#f4efe9] font-medium py-3.5 px-6 rounded-full transition-all text-sm disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 bg-[#0F3D33] hover:bg-[#0A2E26] text-[#F4F5F3] font-medium py-3.5 px-6 rounded-full transition-all text-sm disabled:opacity-50"
               >
                 {submitting ? 'Submitting...' : 'Start Substation Pilot'} <Send size={15} />
               </button>
@@ -142,14 +142,14 @@ export default function PilotRequestForm() {
         </div>
 
         {/* Right: Full-bleed Architectural Photography Card */}
-        <div className="relative min-h-[380px] md:min-h-[520px] rounded-3xl overflow-hidden border border-[#ddd2c6]">
+        <div className="relative min-h-[380px] md:min-h-[520px] rounded-sm overflow-hidden border border-[#D5D9D2]">
           <img
             src="/images/hero-transformer.jpg"
             alt="High-voltage industrial distribution transformer at twilight"
             className="absolute inset-0 w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#1c1215]/85 via-[#1c1215]/20 to-transparent" />
-          <div className="relative z-10 h-full flex flex-col justify-end p-8 text-[#f4efe9]">
+          <div className="absolute inset-0 bg-gradient-to-t from-[#141816]/85 via-[#141816]/20 to-transparent" />
+          <div className="relative z-10 h-full flex flex-col justify-end p-8 text-[#F4F5F3]">
             <span className="text-xs font-mono uppercase tracking-widest text-[#ffaa70] mb-2">
               On-Premise or India VPC
             </span>

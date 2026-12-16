@@ -6,11 +6,9 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Cpu,
   Gauge,
   Lock,
   Radar,
-  ShieldCheck,
   Sliders,
 } from 'lucide-react'
 import RoiCalculator from './components/RoiCalculator'
@@ -50,14 +48,14 @@ const capabilityCards = [
     description:
       'Separate genuine thermal overloads from unexplained nighttime feeder spikes caused by hooking or meter bypass.',
     image: '/images/hero-substation.jpg',
-    tag: 'India-First USP',
+    tag: 'Commercial Loss',
   },
   {
     title: 'Surgical Phase Advisor',
     description:
       'Combine 45°C+ heatwave forecasts with R/Y/B phase unbalance to shift single-phase taps instead of cutting whole feeders.',
     image: '/images/hero-transformer.jpg',
-    tag: 'Zero Blind Blackouts',
+    tag: 'Load Control',
   },
   {
     title: '48–72h Thermal & DGA AI',
@@ -71,36 +69,33 @@ const capabilityCards = [
     description:
       'Compile pre-fault telemetry, weather, and crew dispatch timelines into downloadable PDF compliance reports.',
     image: '/images/hero-transformer.jpg',
-    tag: 'Regulatory Ready',
+    tag: 'Regulatory Audit',
   },
 ]
 
 const workflowSteps = [
   {
     num: '01',
-    tag: 'Step 01',
     title: 'Ingest',
-    subtitle: 'Connect DTUs, smart meters, or SCADA CSVs',
+    subtitle: 'Modbus-TCP (:5502), MQTT (:5883), or SCADA CSV',
     description:
-      'Stream live readings via native Modbus-TCP (:5502), MQTT/JSON (:5883), or REST batch CSV upload. Start a feeder pilot in days without replacing legacy RTUs.',
+      'Stream live readings from DTUs and smart meters or upload batch SCADA logs. Start a feeder pilot in days without replacing legacy RTUs.',
     image: '/images/hero-substation.jpg',
   },
   {
     num: '02',
-    tag: 'Step 02',
     title: 'Triangulate',
-    subtitle: 'Diagnose thermal stress vs. commercial leakage',
+    subtitle: 'Thermal stress vs. commercial leakage',
     description:
-      'Our ML risk engine evaluates winding hotspot temperature, power factor, nighttime load ratios, and regional heatwave forecasts to pinpoint root causes and ₹ leakage.',
+      'Evaluate winding hotspot temperature, power factor, nighttime load ratios, and regional heatwave forecasts to pinpoint root causes and ₹ leakage.',
     image: '/images/hero-transformer.jpg',
   },
   {
     num: '03',
-    tag: 'Step 03',
     title: 'Dispatch',
-    subtitle: 'Execute surgical balancing & vernacular checklists',
+    subtitle: 'Surgical balancing & vernacular checklists',
     description:
-      'Operators approve targeted phase-rebalancing actions and copy pole-ready Hindi, Gujarati, or English checklists directly to field crews for WhatsApp verification.',
+      'Approve targeted phase-rebalancing actions and copy pole-ready Hindi, Gujarati, or English checklists directly to field crews.',
     image: '/images/hero-solar.jpg',
   },
 ]
@@ -182,6 +177,7 @@ const utilityQuotes = [
 
 export default function LandingPage() {
   const [slideIdx, setSlideIdx] = useState(0)
+  const [stepIdx, setStepIdx] = useState(0)
   const [quoteIdx, setQuoteIdx] = useState(0)
   const [authUser, setAuthUser] = useState<SessionUser | null>(null)
 
@@ -196,415 +192,385 @@ export default function LandingPage() {
   useEffect(() => {
     const timer = setInterval(() => {
       setSlideIdx((prev) => (prev + 1) % heroSlides.length)
-    }, 4800)
+    }, 5200)
     return () => clearInterval(timer)
   }, [])
 
   const activeQuote = utilityQuotes[quoteIdx]
 
   return (
-    <div className="min-h-screen bg-[#f4efe9] text-[#1c1215] font-sans overflow-x-hidden selection:bg-[#3b1922] selection:text-[#f4efe9]">
-      {/* Floating Capsule Navbar — Webild Luxuria Style */}
-      <nav
-        aria-label="Primary navigation"
-        className="fixed z-50 top-5 left-1/2 -translate-x-1/2 w-full max-w-6xl px-4 md:px-6"
-      >
-        <div className="flex items-center justify-between px-4 md:px-6 py-2.5 rounded-full backdrop-blur-md bg-[#f4efe9]/95 text-[#1c1215] border border-[#dfd5ca] shadow-[0_12px_36px_rgba(28,18,21,0.14)]">
-          <Link href="/" className="text-base md:text-lg font-semibold tracking-tight text-[#1c1215] no-underline">
-            GridGuard
+    <div className="min-h-screen bg-[#F4F5F3] text-[#141816] font-sans overflow-x-hidden selection:bg-[#0F3D33] selection:text-[#F4F5F3]">
+      {/* Architectural Sticky Header */}
+      <header className="sticky top-0 z-50 border-b border-[#D5D9D2] bg-[#F4F5F3]/95 backdrop-blur-sm">
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-10 h-16 flex items-center justify-between gap-6">
+          <Link href="/" className="flex items-center gap-2.5 text-[#141816] no-underline">
+            <span className="w-6 h-6 rounded-sm bg-[#0F3D33] text-[#F4F5F3] text-xs font-bold grid place-items-center tracking-tight">
+              G
+            </span>
+            <span className="text-sm font-semibold tracking-[0.06em] uppercase">
+              GridGuard AI
+            </span>
           </Link>
 
-          <div className="hidden md:flex items-center gap-7 text-sm font-medium text-[#3b2d31]">
-            <a href="#about" className="hover:text-[#3b1922] transition-colors">
-              About
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-8 text-[13px] text-[#5A635E]">
+            <a href="#capabilities" className="hover:text-[#141816] transition-colors">
+              Capabilities
             </a>
-            <a href="#capabilities" className="hover:text-[#3b1922] transition-colors">
-              Services
+            <a href="#how-it-works" className="hover:text-[#141816] transition-colors">
+              Architecture
             </a>
-            <a href="#deployments" className="hover:text-[#3b1922] transition-colors">
-              Segments
+            <a href="#deployments" className="hover:text-[#141816] transition-colors">
+              Deployments
             </a>
-            <a href="#roi-calculator" className="hover:text-[#3b1922] transition-colors">
-              ROI
+            <a href="#roi-calculator" className="hover:text-[#141816] transition-colors">
+              ROI Model
             </a>
-            <a href="#pilot" className="hover:text-[#3b1922] transition-colors">
-              Contact
+            <a href="#pilot" className="hover:text-[#141816] transition-colors">
+              Pilot
             </a>
-          </div>
+          </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4">
             {authUser ? (
               <button
                 type="button"
                 onClick={() => logoutCurrentSession()}
-                className="hidden sm:inline-flex items-center justify-center h-9 px-4 text-xs font-medium rounded-full text-[#1c1215] hover:bg-[#ebe3da] transition-colors"
+                className="hidden sm:inline-flex text-xs text-[#5A635E] hover:text-[#141816] underline underline-offset-4 decoration-[#D5D9D2]"
               >
                 Sign Out ({authUser.role})
               </button>
             ) : (
               <Link
                 href="/login"
-                className="hidden sm:inline-flex items-center justify-center h-9 px-4 text-xs font-medium rounded-full text-[#1c1215] hover:bg-[#ebe3da] transition-colors"
+                className="hidden sm:inline-flex text-xs text-[#5A635E] hover:text-[#141816] underline underline-offset-4 decoration-[#D5D9D2]"
               >
                 Sign In
               </Link>
             )}
             <Link
               href={controlHref('/dashboard')}
-              className="inline-flex items-center justify-center gap-1.5 h-9 md:h-10 px-5 text-xs md:text-sm font-medium rounded-full bg-[#3b1922] hover:bg-[#281016] text-[#f4efe9] transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold tracking-[0.04em] rounded-sm bg-[#0F3D33] hover:bg-[#0A2E26] text-[#F4F5F3] transition-colors"
             >
-              {!authUser && <Lock size={13} />}
-              {authUser ? 'Launch Console' : 'Sign In · Console'}
+              {!authUser && <Lock size={12} />}
+              {authUser ? 'Open Console' : 'Operations Console'}
             </Link>
           </div>
         </div>
-      </nav>
+      </header>
 
-      {/* 1. Full-Bleed Hero Brand Carousel — Webild Luxuria Style */}
-      <section
-        id="hero"
-        aria-label="Hero showcase"
-        className="relative w-full h-svh min-h-[640px] overflow-hidden flex flex-col justify-end bg-[#120d0f]"
-      >
-        {heroSlides.map((slide, i) => (
-          <div
-            key={slide.label}
-            className={`absolute inset-0 transition-opacity duration-700 ${
-              slideIdx === i ? 'opacity-100 z-0' : 'opacity-0 pointer-events-none'
-            }`}
-            aria-hidden={slideIdx !== i}
-          >
-            <img
-              src={slide.src}
-              alt={slide.label}
-              className="w-full h-full object-cover scale-[1.02]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/20 to-[#0e0a0b]/90" />
-          </div>
-        ))}
+      {/* 1. Asymmetric Editorial Hero */}
+      <section id="hero" aria-label="Hero showcase" className="border-b border-[#D5D9D2]">
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-10 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-end">
+          {/* Left Copy (7 cols) */}
+          <div className="lg:col-span-7 space-y-6">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#0F3D33] font-semibold">
+              11kV / 33kV Distribution Grid Intelligence · India
+            </p>
 
-        {/* Bottom progressive blur & gradient veil */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-[55svh] z-10 backdrop-blur-[6px] [mask-image:linear-gradient(to_bottom,transparent,black_70%)] pointer-events-none"
-        />
+            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-semibold leading-[1.06] tracking-[-0.03em] text-[#141816]">
+              Prevent transformer burnouts before heatwaves or theft trigger an outage.
+            </h1>
 
-        <div className="relative z-20 w-full max-w-6xl px-6 mx-auto pb-6 md:pb-8 flex flex-col gap-5">
-          {/* Top split row: Description left, Dual Pill CTAs right */}
-          <div className="w-full flex flex-col md:flex-row md:justify-between items-start md:items-end gap-4">
-            <div className="w-full md:w-1/2 space-y-2">
-              <span className="inline-block text-[11px] font-mono uppercase tracking-widest text-[#ffaa70]">
-                {heroSlides[slideIdx].label}
-              </span>
-              <p className="text-base md:text-lg text-[#f4efe9] leading-snug font-normal max-w-xl">
-                {heroSlides[slideIdx].caption}
-              </p>
+            <p className="text-base sm:text-[17px] text-[#5A635E] max-w-xl leading-[1.65]">
+              {heroSlides[slideIdx].caption}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-6 pt-2">
+              <Link
+                href={controlHref('/dashboard')}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-sm bg-[#0F3D33] hover:bg-[#0A2E26] text-[#F4F5F3] text-xs uppercase tracking-[0.1em] font-semibold transition-colors"
+              >
+                {!authUser && <Lock size={13} />}
+                {authUser ? 'Launch Command Center' : 'Sign In to Console'}
+              </Link>
+              <a
+                href="#deployments"
+                className="text-xs uppercase tracking-[0.1em] font-semibold text-[#141816] underline underline-offset-8 decoration-[#D5D9D2] hover:decoration-[#141816] transition-colors"
+              >
+                Explore Grid Segments →
+              </a>
             </div>
 
-            <div className="w-full md:w-1/2 flex justify-start md:justify-end">
-              <div className="flex flex-wrap gap-3">
-                <Link
-                  href={controlHref('/dashboard')}
-                  className="inline-flex items-center justify-center gap-2 h-11 px-7 text-sm font-medium rounded-full bg-[#3b1922] hover:bg-[#2a1118] text-[#f4efe9] transition-all shadow-lg"
-                >
-                  {!authUser && <Lock size={14} />}
-                  {authUser ? 'Open Console' : 'Sign In to Open Console'}
-                </Link>
-                <a
-                  href="#deployments"
-                  className="inline-flex items-center justify-center h-11 px-7 text-sm font-medium rounded-full bg-[#f4efe9] hover:bg-white text-[#1c1215] transition-all shadow-lg"
-                >
-                  Explore
-                </a>
+            {/* Quiet Hairline-Divided Telemetry Strip */}
+            <div className="pt-8 border-t border-[#D5D9D2] grid grid-cols-3 gap-6 max-w-xl">
+              <div>
+                <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums">48–72h</div>
+                <div className="text-xs text-[#5A635E] mt-0.5">Early thermal warning</div>
+              </div>
+              <div>
+                <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums">AT&amp;C</div>
+                <div className="text-xs text-[#5A635E] mt-0.5">Theft vs. overload split</div>
+              </div>
+              <div>
+                <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums">SERC</div>
+                <div className="text-xs text-[#5A635E] mt-0.5">Automated PDF RCA</div>
               </div>
             </div>
           </div>
 
-          {/* Oversized Edge-to-Edge Brand Wordmark */}
-          <h1 className="font-sans font-semibold text-white tracking-[-0.04em] leading-[0.88] text-[17vw] sm:text-[15vw] md:text-[138px] lg:text-[168px] select-none">
-            GridGuard
-          </h1>
+          {/* Right Framed Visual Plinth (5 cols) */}
+          <div className="lg:col-span-5">
+            <div className="bg-[#EAECE8] border border-[#D5D9D2] p-4 rounded-sm space-y-4">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-sm bg-[#141816]">
+                {heroSlides.map((slide, i) => (
+                  <img
+                    key={`${slide.label}-${i}`}
+                    src={slide.src}
+                    alt={slide.label}
+                    className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${
+                      slideIdx === i ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                    }`}
+                  />
+                ))}
+              </div>
 
-          {/* Segmented Slide Progress Bar */}
-          <div className="flex gap-3 pt-1">
-            {heroSlides.map((slide, i) => (
-              <button
-                key={slide.label}
-                type="button"
-                aria-label={`View slide ${i + 1}: ${slide.label}`}
-                aria-current={slideIdx === i}
-                onClick={() => setSlideIdx(i)}
-                className="relative h-1 w-full rounded-full overflow-hidden bg-white/25 cursor-pointer"
-              >
-                <span
-                  className={`block h-full rounded-full transition-all duration-500 ${
-                    slideIdx === i ? 'w-full bg-white' : 'w-0 bg-white/60'
-                  }`}
-                />
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 2. AboutText — Centered Editorial Statement */}
-      <section id="about" className="py-24 px-6 max-w-5xl mx-auto text-center flex flex-col items-center gap-6">
-        <h2 className="font-sans text-3xl sm:text-4xl md:text-5xl leading-[1.14] font-semibold tracking-tight text-[#1c1215]">
-          We protect India&apos;s 11kV and 33kV distribution grids before thermal runaway, phase unbalance, or power theft turns into an outage.
-        </h2>
-        <div className="flex flex-wrap justify-center gap-3 mt-1">
-          <Link
-            href={controlHref('/india-intelligence')}
-            className="inline-flex items-center justify-center gap-2 h-11 px-7 text-sm font-medium rounded-full bg-[#3b1922] hover:bg-[#281016] text-[#f4efe9] transition-colors"
-          >
-            {!authUser && <Lock size={14} />}
-            {authUser ? 'India Grid AI' : 'Sign In · India Grid AI'}
-          </Link>
-          <a
-            href="#roi-calculator"
-            className="inline-flex items-center justify-center h-11 px-7 text-sm font-medium rounded-full bg-[#ebe3da] hover:bg-[#e1d6ca] text-[#1c1215] border border-[#d8cec3] transition-colors"
-          >
-            Calculate ₹ Savings
-          </a>
-        </div>
-      </section>
-
-      {/* 3. FeaturesMediaCards — Core Capabilities */}
-      <section id="capabilities" className="py-20 px-6 max-w-6xl mx-auto border-t border-[#e0d6cb]">
-        <div className="flex flex-col items-center text-center gap-3 mb-12">
-          <span className="px-3.5 py-1 rounded-full text-xs font-medium bg-[#ebe3da] text-[#3b1922] border border-[#d8cec3]">
-            Capabilities
-          </span>
-          <h2 className="font-sans text-3xl md:text-5xl font-semibold tracking-tight text-[#1c1215]">
-            Tailored Grid Intelligence
-          </h2>
-          <p className="text-base md:text-lg text-[#5e4f53] max-w-2xl">
-            Purpose-built for Indian DISCOM economics—combining transformer health, AT&amp;C loss triangulation, and surgical load control.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {capabilityCards.map((card) => (
-            <div
-              key={card.title}
-              className="bg-[#ebe3da]/75 border border-[#ddd2c6] rounded-2xl p-3.5 flex flex-col gap-4 hover:shadow-lg transition-shadow"
-            >
-              <div className="relative aspect-square rounded-xl overflow-hidden bg-[#1c1215]">
-                <img src={card.image} alt={card.title} className="w-full h-full object-cover" />
-                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#f4efe9]/95 text-[#1c1215]">
-                  {card.tag}
+              <div className="flex items-center justify-between gap-4 pt-1">
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#141816] truncate">
+                  {heroSlides[slideIdx].label}
+                </span>
+                <span className="font-mono text-[11px] text-[#5A635E] tabular-nums shrink-0">
+                  0{slideIdx + 1} / 0{heroSlides.length}
                 </span>
               </div>
-              <div className="px-1.5 pb-2 space-y-1.5">
-                <h3 className="font-sans text-lg font-semibold text-[#1c1215]">{card.title}</h3>
-                <p className="text-sm text-[#5e4f53] leading-relaxed">{card.description}</p>
+
+              <div className="flex gap-2">
+                {heroSlides.map((slide, i) => (
+                  <button
+                    key={slide.label}
+                    type="button"
+                    aria-label={`View slide ${i + 1}: ${slide.label}`}
+                    onClick={() => setSlideIdx(i)}
+                    className={`h-1 flex-1 rounded-none transition-colors cursor-pointer ${
+                      slideIdx === i ? 'bg-[#0F3D33]' : 'bg-[#D5D9D2] hover:bg-[#B8BEB4]'
+                    }`}
+                  />
+                ))}
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Core Capabilities — Unboxed Editorial Grid */}
+      <section id="capabilities" className="max-w-[1320px] mx-auto px-5 sm:px-10 py-16 lg:py-24 space-y-12">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-[#D5D9D2]">
+          <div className="space-y-2 max-w-2xl">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#0F3D33] font-semibold">
+              Core Capabilities
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em]">
+              Tailored Grid Intelligence
+            </h2>
+          </div>
+          <p className="text-sm text-[#5A635E] max-w-md leading-relaxed">
+            Purpose-built for Indian DISCOM economics—uniting transformer health, AT&amp;C loss triangulation, and surgical load control.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-7 gap-y-10">
+          {capabilityCards.map((card) => (
+            <article key={card.title} className="group flex flex-col justify-between space-y-4">
+              <div className="space-y-3">
+                <div className="aspect-[4/3] overflow-hidden rounded-sm bg-[#EAECE8] border border-[#D5D9D2]">
+                  <img
+                    src={card.image}
+                    alt={card.title}
+                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                  />
+                </div>
+                <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#0F3D33]">
+                  {card.tag}
+                </div>
+                <h3 className="text-lg font-semibold tracking-tight text-[#141816]">{card.title}</h3>
+                <p className="text-sm text-[#5A635E] leading-relaxed">{card.description}</p>
+              </div>
+              <div className="h-px bg-[#D5D9D2]" />
+            </article>
           ))}
         </div>
       </section>
 
-      {/* 4. FeaturesDetailedSteps — How It Works */}
-      <section id="how-it-works" className="py-20 px-6 max-w-6xl mx-auto border-t border-[#e0d6cb]">
-        <div className="flex flex-col items-center text-center gap-3 mb-12">
-          <span className="px-3.5 py-1 rounded-full text-xs font-medium bg-[#ebe3da] text-[#3b1922] border border-[#d8cec3]">
-            How It Works
-          </span>
-          <h2 className="font-sans text-3xl md:text-5xl font-semibold tracking-tight text-[#1c1215]">
-            From Substation Edge to Field Crew
-          </h2>
-          <p className="text-base md:text-lg text-[#5e4f53] max-w-2xl">
-            Three auditable stages uniting hardware ingestion, ML risk triangulation, and rapid crew execution.
-          </p>
-        </div>
+      {/* 3. How It Works — Asymmetric Hairline Ledger */}
+      <section id="how-it-works" className="border-t border-b border-[#D5D9D2] bg-[#EAECE8]/55">
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-10 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          <div className="lg:col-span-5 space-y-6">
+            <div className="space-y-2">
+              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#0F3D33] font-semibold">
+                Operational Workflow
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-[1.12]">
+                From substation edge to field crew in three auditable stages.
+              </h2>
+            </div>
 
-        <div className="flex flex-col gap-6">
-          {workflowSteps.map((step) => (
-            <div
-              key={step.num}
-              className="bg-[#ebe3da]/75 border border-[#ddd2c6] rounded-3xl p-6 md:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center"
-            >
-              <div className="md:col-span-7 flex flex-col justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="px-3 py-1 rounded-full text-xs font-mono bg-[#3b1922] text-[#f4efe9]">
-                    {step.tag}
-                  </span>
-                  <span className="text-xs font-mono text-[#6e5d61]">{step.subtitle}</span>
-                </div>
-                <div className="flex items-baseline gap-4">
-                  <span className="font-sans text-4xl md:text-6xl font-bold text-[#c9bbb0] select-none">
+            <div className="aspect-[4/3] overflow-hidden rounded-sm border border-[#D5D9D2] bg-[#141816]">
+              <img
+                src={workflowSteps[stepIdx].image}
+                alt={workflowSteps[stepIdx].title}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 divide-y divide-[#D5D9D2] border-t border-b border-[#D5D9D2]">
+            {workflowSteps.map((step, i) => {
+              const active = stepIdx === i
+              return (
+                <button
+                  key={step.num}
+                  type="button"
+                  onClick={() => setStepIdx(i)}
+                  className={`w-full text-left py-7 px-4 grid grid-cols-12 gap-4 items-baseline transition-colors cursor-pointer ${
+                    active ? 'bg-[#FFFFFF]' : 'hover:bg-[#FFFFFF]/50'
+                  }`}
+                >
+                  <span className={`col-span-2 font-mono text-sm font-semibold ${active ? 'text-[#0F3D33]' : 'text-[#5A635E]'}`}>
                     {step.num}
                   </span>
-                  <h3 className="font-sans text-2xl md:text-4xl font-semibold text-[#1c1215]">{step.title}</h3>
-                </div>
-                <p className="text-sm md:text-base text-[#5e4f53] leading-relaxed max-w-xl">
-                  {step.description}
-                </p>
-              </div>
-
-              <div className="md:col-span-5">
-                <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-[#d8cec3]">
-                  <img src={step.image} alt={step.title} className="w-full h-full object-cover" />
-                </div>
-              </div>
-            </div>
-          ))}
+                  <div className="col-span-10 space-y-1.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="text-xl font-semibold tracking-tight text-[#141816]">{step.title}</h3>
+                      <span className="font-mono text-[11px] text-[#5A635E]">{step.subtitle}</span>
+                    </div>
+                    <p className="text-sm text-[#5A635E] leading-relaxed">{step.description}</p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
         </div>
       </section>
 
-      {/* 5. FeaturesTaggedCards — Grid Segments */}
-      <section id="deployments" className="py-20 px-6 max-w-6xl mx-auto border-t border-[#e0d6cb]">
-        <div className="flex flex-col items-center text-center gap-3 mb-12">
-          <span className="px-3.5 py-1 rounded-full text-xs font-medium bg-[#ebe3da] text-[#3b1922] border border-[#d8cec3]">
-            Deployments
-          </span>
-          <h2 className="font-sans text-3xl md:text-5xl font-semibold tracking-tight text-[#1c1215]">
-            Built Across Every Distribution Layer
-          </h2>
-          <p className="text-base md:text-lg text-[#5e4f53] max-w-2xl">
-            Where legacy transmission SCADA is too expensive or blind, GridGuard AI delivers immediate asset and revenue visibility.
+      {/* 4. Deployments — Architectural Grid */}
+      <section id="deployments" className="max-w-[1320px] mx-auto px-5 sm:px-10 py-16 lg:py-24 space-y-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#D5D9D2]">
+          <div className="space-y-2">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#0F3D33] font-semibold">
+              Deployments
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em]">
+              Built Across Every Distribution Layer
+            </h2>
+          </div>
+          <p className="text-sm text-[#5A635E] max-w-md">
+            Where legacy transmission SCADA is blind, GridGuard AI delivers immediate asset and revenue visibility.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border-t border-l border-[#D5D9D2]">
           {deploymentSegments.map((item) => (
             <div
               key={item.title}
-              className="bg-[#ebe3da]/75 border border-[#ddd2c6] rounded-2xl p-6 flex flex-col justify-between gap-6 hover:border-[#3b1922]/40 transition-colors"
+              className="p-7 border-r border-b border-[#D5D9D2] bg-[#FFFFFF] flex flex-col justify-between gap-6 hover:bg-[#FAFBF9] transition-colors"
             >
-              <div className="space-y-3">
-                <span className="inline-block px-3 py-1 rounded-full text-xs font-mono bg-[#f4efe9] text-[#3b1922] border border-[#d8cec3]">
+              <div className="space-y-2.5">
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#0F3D33]">
                   {item.tag}
                 </span>
-                <h3 className="font-sans text-xl font-semibold text-[#1c1215]">{item.title}</h3>
-                <p className="text-sm text-[#5e4f53] leading-relaxed">{item.description}</p>
+                <h3 className="text-xl font-semibold tracking-tight text-[#141816]">{item.title}</h3>
+                <p className="text-sm text-[#5A635E] leading-relaxed">{item.description}</p>
               </div>
 
               <Link
                 href={controlHref(item.href)}
-                className="inline-flex items-center gap-2 text-xs font-semibold text-[#3b1922] hover:gap-3 transition-all"
+                className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] font-semibold text-[#141816] hover:text-[#0F3D33] transition-colors"
               >
                 {!authUser && <Lock size={12} />}
-                {authUser ? 'Explore Module' : 'Sign In to Explore'} <ArrowRight size={14} />
+                {authUser ? 'Explore Module' : 'Sign In to Explore'} <ArrowRight size={13} />
               </Link>
             </div>
           ))}
         </div>
       </section>
 
-      {/* 6. Interactive ₹ ROI Calculator */}
-      <div className="border-t border-[#e0d6cb]">
+      {/* 5. Interactive ₹ ROI Calculator */}
+      <div className="border-t border-[#D5D9D2]">
         <RoiCalculator />
       </div>
 
-      {/* 7. TestimonialSplitCards — Field & Utility Perspectives */}
-      <section id="impact" className="py-20 px-6 max-w-6xl mx-auto border-t border-[#e0d6cb]">
-        <div className="flex flex-col items-center text-center gap-3 mb-12">
-          <span className="px-3.5 py-1 rounded-full text-xs font-medium bg-[#ebe3da] text-[#3b1922] border border-[#d8cec3]">
-            Operational Impact
-          </span>
-          <h2 className="font-sans text-3xl md:text-5xl font-semibold tracking-tight text-[#1c1215]">
-            Engineered for Real Utility Workflows
-          </h2>
-        </div>
-
-        <div className="bg-[#ebe3da]/80 border border-[#ddd2c6] rounded-3xl overflow-hidden grid grid-cols-1 md:grid-cols-12">
-          <div className="md:col-span-7 p-8 md:p-12 flex flex-col justify-between gap-8">
-            <div className="space-y-4">
-              <span className="inline-block px-3 py-1 rounded-full text-xs font-mono bg-[#f4efe9] text-[#3b1922] border border-[#d8cec3]">
-                {activeQuote.tag}
-              </span>
-              <h3 className="font-sans text-2xl md:text-3xl font-semibold text-[#1c1215] leading-snug">
-                {activeQuote.title}
-              </h3>
-              <p className="text-base text-[#493b3f] leading-relaxed">&ldquo;{activeQuote.quote}&rdquo;</p>
-            </div>
-
-            <div className="flex items-center justify-between pt-4 border-t border-[#d8cec3]">
-              <div>
-                <div className="text-sm font-semibold text-[#1c1215]">{activeQuote.name}</div>
-                <div className="text-xs text-[#6e5d61]">{activeQuote.meta}</div>
+      {/* 6. Field & Utility Perspectives */}
+      <section id="impact" className="border-t border-[#D5D9D2] bg-[#EAECE8]/55">
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-10 py-16 lg:py-24">
+          <div className="bg-[#FFFFFF] border border-[#D5D9D2] rounded-sm grid grid-cols-1 md:grid-cols-12 overflow-hidden">
+            <div className="md:col-span-7 p-8 sm:p-12 flex flex-col justify-between gap-8">
+              <div className="space-y-4">
+                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#0F3D33] font-semibold">
+                  {activeQuote.tag}
+                </span>
+                <h3 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#141816] leading-snug">
+                  {activeQuote.title}
+                </h3>
+                <p className="text-base text-[#5A635E] leading-relaxed">&ldquo;{activeQuote.quote}&rdquo;</p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-label="Previous highlight"
-                  onClick={() =>
-                    setQuoteIdx((prev) => (prev - 1 + utilityQuotes.length) % utilityQuotes.length)
-                  }
-                  className="w-10 h-10 rounded-full bg-[#f4efe9] border border-[#d8cec3] flex items-center justify-center text-[#1c1215] hover:bg-white"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next highlight"
-                  onClick={() => setQuoteIdx((prev) => (prev + 1) % utilityQuotes.length)}
-                  className="w-10 h-10 rounded-full bg-[#3b1922] text-[#f4efe9] flex items-center justify-center hover:bg-[#281016]"
-                >
-                  <ChevronRight size={16} />
-                </button>
+              <div className="flex items-center justify-between pt-5 border-t border-[#D5D9D2]">
+                <div>
+                  <div className="text-sm font-semibold text-[#141816]">{activeQuote.name}</div>
+                  <div className="font-mono text-xs text-[#5A635E] mt-0.5">{activeQuote.meta}</div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Previous highlight"
+                    onClick={() =>
+                      setQuoteIdx((prev) => (prev - 1 + utilityQuotes.length) % utilityQuotes.length)
+                    }
+                    className="w-9 h-9 rounded-sm border border-[#D5D9D2] bg-[#F4F5F3] flex items-center justify-center text-[#141816] hover:bg-[#EAECE8] transition-colors"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next highlight"
+                    onClick={() => setQuoteIdx((prev) => (prev + 1) % utilityQuotes.length)}
+                    className="w-9 h-9 rounded-sm bg-[#0F3D33] text-[#F4F5F3] flex items-center justify-center hover:bg-[#0A2E26] transition-colors"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="md:col-span-5 relative min-h-[280px] md:min-h-[400px]">
-            <img
-              src={activeQuote.image}
-              alt={activeQuote.title}
-              className="absolute inset-0 w-full h-full object-cover"
-            />
+            <div className="md:col-span-5 relative min-h-[280px] md:min-h-[380px] bg-[#141816]">
+              <img
+                src={activeQuote.image}
+                alt={activeQuote.title}
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 8. ContactSplitForm — 30-Day Pilot */}
-      <div className="border-t border-[#e0d6cb]">
+      {/* 7. 30-Day Pilot Form */}
+      <div className="border-t border-[#D5D9D2]">
         <PilotRequestForm />
       </div>
 
-      {/* 9. FooterMinimal — Oversized Wordmark Card */}
-      <footer className="py-16 px-6 max-w-6xl mx-auto">
-        <div className="bg-[#ebe3da] border border-[#ddd2c6] rounded-3xl px-8 md:px-12 pb-8 pt-6">
-          <div className="font-sans font-semibold text-[#1c1215] tracking-[-0.04em] leading-[0.95] text-[14vw] sm:text-[12vw] md:text-[110px] lg:text-[138px] py-4 select-none">
-            GridGuard
+      {/* 8. Architectural Footer */}
+      <footer className="border-t border-[#D5D9D2] bg-[#F4F5F3]">
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-10 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="space-y-1">
+            <div className="text-sm font-semibold tracking-[0.06em] uppercase">GridGuard AI</div>
+            <p className="text-xs text-[#5A635E]">
+              © 2026 GridGuard AI · Predictive Grid &amp; Transformer Intelligence for India
+            </p>
           </div>
-          <div className="h-px w-full bg-[#1c1215]/20 my-5" />
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <span className="text-sm text-[#5e4f53]">
-              © 2026 GridGuard AI | Predictive Grid &amp; Transformer Intelligence for India
-            </span>
-            <div className="flex items-center gap-3">
-              <Link
-                href={controlHref('/dashboard')}
-                title={authUser ? 'Operations Command Center' : 'Sign In to open Command Center'}
-                className="w-10 h-10 rounded-full bg-[#3b1922] text-[#f4efe9] flex items-center justify-center hover:bg-[#281016] transition-colors"
-              >
-                <Gauge size={16} />
-              </Link>
-              <Link
-                href={controlHref('/india-intelligence')}
-                title={authUser ? 'India Grid AI (AT&C & Surgical Advisor)' : 'Sign In to open India Grid AI'}
-                className="w-10 h-10 rounded-full bg-[#3b1922] text-[#f4efe9] flex items-center justify-center hover:bg-[#281016] transition-colors"
-              >
-                <Radar size={16} />
-              </Link>
-              <Link
-                href={controlHref('/work-orders')}
-                title={authUser ? 'Vernacular Field Dispatch' : 'Sign In to open Field Dispatch'}
-                className="w-10 h-10 rounded-full bg-[#3b1922] text-[#f4efe9] flex items-center justify-center hover:bg-[#281016] transition-colors"
-              >
-                <Sliders size={16} />
-              </Link>
-              <Link
-                href="/login"
-                title="RBAC Sign In"
-                className="w-10 h-10 rounded-full bg-[#3b1922] text-[#f4efe9] flex items-center justify-center hover:bg-[#281016] transition-colors"
-              >
-                <Lock size={16} />
-              </Link>
-            </div>
+
+          <div className="flex flex-wrap items-center gap-5 text-xs text-[#5A635E]">
+            <Link href={controlHref('/dashboard')} className="inline-flex items-center gap-1.5 hover:text-[#141816]">
+              <Gauge size={14} /> Command Center
+            </Link>
+            <Link href={controlHref('/india-intelligence')} className="inline-flex items-center gap-1.5 hover:text-[#141816]">
+              <Radar size={14} /> India Grid AI
+            </Link>
+            <Link href={controlHref('/work-orders')} className="inline-flex items-center gap-1.5 hover:text-[#141816]">
+              <Sliders size={14} /> Field Dispatch
+            </Link>
+            <Link href="/login" className="inline-flex items-center gap-1.5 hover:text-[#141816]">
+              <Lock size={14} /> Sign In
+            </Link>
           </div>
         </div>
       </footer>
