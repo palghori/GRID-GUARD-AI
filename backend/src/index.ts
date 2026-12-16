@@ -20,6 +20,7 @@ import { weatherRouter } from './routes/weather';
 import { dashboardRouter } from './routes/dashboard';
 import { indiaIntelligenceRouter } from './routes/indiaIntelligence';
 import { authRouter, ensureAuthUsersSeeded, requireAuth } from './routes/auth';
+import { ensureDemoDataSeeded } from './seed';
 import { startTelemetryListeners } from './services/telemetryStream';
 import {
   createRateLimiter,
@@ -70,6 +71,7 @@ app.use(morgan('short'));
 // ─── Initialize Database ────────────────────────────────────────────
 initializeDatabase();
 ensureAuthUsersSeeded();
+ensureDemoDataSeeded();
 
 // ─── Routes ─────────────────────────────────────────────────────────
 app.use('/api/auth', authRouter);

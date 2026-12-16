@@ -390,7 +390,7 @@ function generateAlerts(assets: any[]): any[] {
 // ═══════════════════════════════════════════════════════════════════
 // MAIN SEED
 // ═══════════════════════════════════════════════════════════════════
-function seed() {
+export function seedDatabase(shouldClose = true) {
   console.log('🔌 GRIDGUARD Data Seeder');
   console.log('========================');
   console.log('⚠️  All data is SYNTHETIC for demo purposes.\n');
@@ -478,7 +478,20 @@ function seed() {
   console.log(`   📊 ${assets.length} assets | ${sensorReadings.length} readings | ${incidents.length} incidents`);
   console.log(`   🔧 ${workOrders.length} work orders | ${crews.length} crews | ${alerts.length} alerts`);
 
-  closeDb();
+  if (shouldClose) {
+    closeDb();
+  }
 }
 
-seed();
+export function ensureDemoDataSeeded(): void {
+  const db = getDb();
+  const row = db.prepare('SELECT COUNT(*) as count FROM assets').get() as { count?: number } | undefined;
+  if (!row?.count) {
+    console.log('🌱 No assets found in database — seeding synthetic demo fleet...');
+    seedDatabase(false);
+  }
+}
+
+if (require.main === module) {
+  seedDatabase(true);
+}
