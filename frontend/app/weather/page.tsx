@@ -49,28 +49,28 @@ export default function WeatherPage() {
             {weather.map((w) => {
               const getRiskImpact = () => {
                 if (w.severe_weather) return { percent: 80, color: 'text-red-500', label: 'Critical' }
-                if (w.wind_speed_kmh > 50) return { percent: 50, color: 'text-[#3b1922]', label: 'High' }
-                if (w.rain_mm > 20) return { percent: 30, color: 'text-[#3b1922]', label: 'Elevated' }
+                if (w.wind_speed_kmh > 50) return { percent: 50, color: 'text-[#511f1f]', label: 'High' }
+                if (w.rain_mm > 20) return { percent: 30, color: 'text-[#511f1f]', label: 'Elevated' }
                 return { percent: 0, color: 'text-green-500', label: 'Normal' }
               }
               const risk = getRiskImpact();
               return (
-                <div key={w.region} className="p-5 bg-[#ebe3da] rounded border border-[#ddd2c6]">
-                  <h3 className="font-bold text-lg border-b border-[#ddd2c6] pb-3 mb-3">{w.region}</h3>
+                <div key={w.region} className="p-5 bg-[#f5f5f5] rounded border border-[#dbdbdb]">
+                  <h3 className="font-bold text-lg border-b border-[#dbdbdb] pb-3 mb-3">{w.region}</h3>
                   <div className="space-y-4">
                     <div className="flex justify-between items-center text-sm">
-                      <span className="flex items-center gap-2 text-[#5e4f53]"><ThermometerSun size={15} /> Ambient Temp</span>
+                      <span className="flex items-center gap-2 text-[#686868]"><ThermometerSun size={15} /> Ambient Temp</span>
                       <strong className="text-lg">{w.temperature_c}°C</strong>
                     </div>
                     <div className="flex justify-between items-center text-sm">
-                      <span className="flex items-center gap-2 text-[#5e4f53]"><Wind size={15} /> Wind Speed</span>
+                      <span className="flex items-center gap-2 text-[#686868]"><Wind size={15} /> Wind Speed</span>
                       <strong>{w.wind_speed_kmh} km/h</strong>
                     </div>
                     <div className="flex justify-between items-center text-sm">
-                      <span className="flex items-center gap-2 text-[#5e4f53]"><CloudRain size={15} /> Humidity</span>
+                      <span className="flex items-center gap-2 text-[#686868]"><CloudRain size={15} /> Humidity</span>
                       <strong>{w.humidity}%</strong>
                     </div>
-                    <div className={`mt-4 pt-3 border-t border-[#ddd2c6] flex justify-between items-center text-sm font-semibold ${risk.color}`}>
+                    <div className={`mt-4 pt-3 border-t border-[#dbdbdb] flex justify-between items-center text-sm font-semibold ${risk.color}`}>
                       <span className="flex items-center gap-2"><AlertTriangle size={15} /> Risk Impact</span>
                       <span>{risk.percent}% ({risk.label})</span>
                     </div>
@@ -79,7 +79,7 @@ export default function WeatherPage() {
               )
             })}
             {weather.length === 0 && (
-              <div className="col-span-3 text-center text-[#5e4f53] py-8">No weather data available.</div>
+              <div className="col-span-3 text-center text-[#686868] py-8">No weather data available.</div>
             )}
           </div>
         </section>

@@ -115,16 +115,16 @@ export default function AssetProfile() {
               {sensorData.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={sensorData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#d5c9bc" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#dbdbdb" />
                     <XAxis 
                       dataKey="timestamp" 
                       tickFormatter={(tick) => new Date(tick).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} 
-                      stroke="#6e5d61" 
+                      stroke="#686868" 
                     />
-                    <YAxis yAxisId="left" stroke="#6e5d61" domain={['auto', 'auto']} />
-                    <YAxis yAxisId="right" orientation="right" stroke="#6e5d61" domain={[0, 100]} />
+                    <YAxis yAxisId="left" stroke="#686868" domain={['auto', 'auto']} />
+                    <YAxis yAxisId="right" orientation="right" stroke="#686868" domain={[0, 100]} />
                     <Tooltip 
-                      contentStyle={{ backgroundColor: '#faf7f3', border: '1px solid #ddd2c6' }}
+                      contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #dbdbdb' }}
                       labelFormatter={(label) => new Date(String(label ?? '')).toLocaleString()}
                     />
                     <Legend />
@@ -134,7 +134,7 @@ export default function AssetProfile() {
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex items-center justify-center h-full text-[#5e4f53]">No sensor data available for this range.</div>
+                <div className="flex items-center justify-center h-full text-[#686868]">No sensor data available for this range.</div>
               )}
             </div>
           </section>
@@ -148,23 +148,23 @@ export default function AssetProfile() {
             </div>
             <div className="mt-4 space-y-4">
               <div>
-                <h4 className="text-sm font-semibold text-[#5e4f53] mb-2 uppercase">Condition Engine Flags</h4>
+                <h4 className="text-sm font-semibold text-[#686868] mb-2 uppercase">Condition Engine Flags</h4>
                 <ul className="space-y-2">
                   {asset.health_score?.contributors && JSON.parse(asset.health_score.contributors).map((flag: string, idx: number) => (
                     <li key={idx} className="flex items-start text-sm">
-                      <AlertTriangle size={14} className="mt-0.5 mr-2 text-[#3b1922] shrink-0" />
+                      <AlertTriangle size={14} className="mt-0.5 mr-2 text-[#511f1f] shrink-0" />
                       <span>{flag}</span>
                     </li>
                   ))}
                   {(!asset.health_score?.contributors || JSON.parse(asset.health_score.contributors).length === 0) && (
-                    <li className="text-sm text-[#6e5d61] flex items-center"><ShieldCheck size={14} className="mr-2 text-green-500" /> All systems nominal</li>
+                    <li className="text-sm text-[#686868] flex items-center"><ShieldCheck size={14} className="mr-2 text-green-500" /> All systems nominal</li>
                   )}
                 </ul>
               </div>
 
               {asset.prediction?.top_features && (
-                <div className="pt-4 border-t border-[#ddd2c6]">
-                  <h4 className="text-sm font-semibold text-[#5e4f53] mb-2 uppercase">ML Top Risk Drivers</h4>
+                <div className="pt-4 border-t border-[#dbdbdb]">
+                  <h4 className="text-sm font-semibold text-[#686868] mb-2 uppercase">ML Top Risk Drivers</h4>
                   <ul className="space-y-2">
                     {JSON.parse(asset.prediction.top_features).map((feature: any, idx: number) => (
                       <li key={idx} className="flex items-center justify-between text-sm">
@@ -194,20 +194,20 @@ export default function AssetProfile() {
               </div>
               <div className="grid grid-cols-2 gap-4 mt-4">
                 <div className="kpi-card !p-3">
-                  <div className="text-xs text-[#5e4f53]">Hydrogen (H2)</div>
+                  <div className="text-xs text-[#686868]">Hydrogen (H2)</div>
                   <div className={`text-xl font-bold ${latestSensor.hydrogen > 150 ? 'text-red-500' : ''}`}>{latestSensor.hydrogen} ppm</div>
                 </div>
                 <div className="kpi-card !p-3">
-                  <div className="text-xs text-[#5e4f53]">Methane (CH4)</div>
+                  <div className="text-xs text-[#686868]">Methane (CH4)</div>
                   <div className={`text-xl font-bold ${latestSensor.methane > 120 ? 'text-red-500' : ''}`}>{latestSensor.methane} ppm</div>
                 </div>
                 <div className="kpi-card !p-3">
-                  <div className="text-xs text-[#5e4f53]">Acetylene (C2H2)</div>
+                  <div className="text-xs text-[#686868]">Acetylene (C2H2)</div>
                   <div className={`text-xl font-bold ${latestSensor.acetylene > 10 ? 'text-red-500' : ''}`}>{latestSensor.acetylene} ppm</div>
                 </div>
                 <div className="kpi-card !p-3">
-                  <div className="text-xs text-[#5e4f53]">Ethylene (C2H4)</div>
-                  <div className={`text-xl font-bold ${latestSensor.ethylene > 50 ? 'text-[#3b1922]' : ''}`}>{latestSensor.ethylene} ppm</div>
+                  <div className="text-xs text-[#686868]">Ethylene (C2H4)</div>
+                  <div className={`text-xl font-bold ${latestSensor.ethylene > 50 ? 'text-[#511f1f]' : ''}`}>{latestSensor.ethylene} ppm</div>
                 </div>
               </div>
             </section>
@@ -220,19 +220,19 @@ export default function AssetProfile() {
                 </div>
               </div>
               <div className="mt-4 space-y-4">
-                <div className="flex justify-between items-center p-3 bg-[#ebe3da] rounded border border-[#ddd2c6]">
+                <div className="flex justify-between items-center p-3 bg-[#f5f5f5] rounded border border-[#dbdbdb]">
                   <div>
                     <div className="text-sm font-semibold">Bushing Tan Delta</div>
-                    <div className="text-xs text-[#5e4f53]">Insulation degradation</div>
+                    <div className="text-xs text-[#686868]">Insulation degradation</div>
                   </div>
-                  <div className={`text-lg font-bold ${latestSensor.bushing_tandelta > 0.5 ? 'text-[#3b1922]' : 'text-green-500'}`}>
+                  <div className={`text-lg font-bold ${latestSensor.bushing_tandelta > 0.5 ? 'text-[#511f1f]' : 'text-green-500'}`}>
                     {latestSensor.bushing_tandelta}%
                   </div>
                 </div>
-                <div className="flex justify-between items-center p-3 bg-[#ebe3da] rounded border border-[#ddd2c6]">
+                <div className="flex justify-between items-center p-3 bg-[#f5f5f5] rounded border border-[#dbdbdb]">
                   <div>
                     <div className="text-sm font-semibold">Tap Changer Operations</div>
-                    <div className="text-xs text-[#5e4f53]">Lifetime actuations</div>
+                    <div className="text-xs text-[#686868]">Lifetime actuations</div>
                   </div>
                   <div className="text-lg font-bold">
                     {latestSensor.tap_changer_operations?.toLocaleString() || 'N/A'}

@@ -148,13 +148,13 @@ export default function IndiaIntelligencePage() {
       <div className="content space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#3b1922] mb-1">
+            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#511f1f] mb-1">
               <Radar size={14} /> India Distribution Grid Intelligence
             </div>
-            <h1 className="font-sans text-2xl md:text-3xl font-semibold text-[#1c1215]">
+            <h1 className="font-sans text-2xl md:text-3xl font-semibold text-[#1c1c1c]">
               AT&amp;C Theft Triangulation &amp; Surgical Load Advisor
             </h1>
-            <p className="text-sm text-[#5e4f53] mt-1">
+            <p className="text-sm text-[#686868] mt-1">
               Separate feeder hooking/meter-bypass from genuine thermal overloads, and rebalance 3-phase heatwave stress without blind blackouts.
             </p>
           </div>
@@ -162,7 +162,7 @@ export default function IndiaIntelligencePage() {
           <button
             type="button"
             onClick={loadData}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#ebe3da] border border-[#d5c9bc] text-xs font-medium text-[#1c1215] hover:bg-[#e1d6ca]"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#f5f5f5] border border-[#dbdbdb] text-xs font-medium text-[#1c1c1c] hover:bg-[#e4e4e4]"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh Telemetry
           </button>
@@ -170,12 +170,12 @@ export default function IndiaIntelligencePage() {
 
         {/* Hardware Telemetry Stream Strip */}
         {streamStatus && (
-          <div className="bg-[#faf7f3] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-[#ddd2c6]">
+          <div className="bg-[#ffffff] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-[#dbdbdb]">
             <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
               <span className="inline-flex items-center gap-1.5 text-[#15803d]">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    streamStatus.modbusListening ? 'bg-[#15803d] animate-pulse' : 'bg-[#8a797d]'
+                    streamStatus.modbusListening ? 'bg-[#15803d] animate-pulse' : 'bg-[#686868]'
                   }`}
                 />
                 Modbus-TCP :{streamStatus.modbusTcpPort} ({streamStatus.modbusListening ? 'LISTENING' : 'OFFLINE'})
@@ -183,20 +183,20 @@ export default function IndiaIntelligencePage() {
               <span className="inline-flex items-center gap-1.5 text-[#1d4ed8]">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    streamStatus.mqttListening ? 'bg-[#1d4ed8] animate-pulse' : 'bg-[#8a797d]'
+                    streamStatus.mqttListening ? 'bg-[#1d4ed8] animate-pulse' : 'bg-[#686868]'
                   }`}
                 />
                 MQTT/JSON :{streamStatus.mqttTcpPort} ({streamStatus.mqttListening ? 'LISTENING' : 'OFFLINE'})
               </span>
-              <span className="text-[#5e4f53]">
-                Frames Ingested: <strong className="text-[#1c1215]">{streamStatus.framesIngested}</strong>
+              <span className="text-[#686868]">
+                Frames Ingested: <strong className="text-[#1c1c1c]">{streamStatus.framesIngested}</strong>
               </span>
             </div>
             <button
               type="button"
               disabled={pushingFrame}
               onClick={handleTestHardwareFrame}
-              className="px-4 py-2 rounded-full bg-[#3b1922] hover:bg-[#281016] text-xs font-medium text-[#f4efe9] disabled:opacity-50"
+              className="px-4 py-2 rounded-full bg-[#511f1f] hover:bg-[#3e1717] text-xs font-medium text-[#f5f5f5] disabled:opacity-50"
             >
               {pushingFrame ? 'Ingesting...' : 'Push Live Hardware Frame'}
             </button>
@@ -204,14 +204,14 @@ export default function IndiaIntelligencePage() {
         )}
 
         {/* Mode Tabs */}
-        <div className="flex flex-wrap gap-3 border-b border-[#ddd2c6] pb-3">
+        <div className="flex flex-wrap gap-3 border-b border-[#dbdbdb] pb-3">
           <button
             type="button"
             onClick={() => setActiveTab('atc')}
             className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium transition-all ${
               activeTab === 'atc'
-                ? 'bg-[#3b1922] text-[#f4efe9]'
-                : 'bg-[#ebe3da] text-[#3b2d31] border border-[#d5c9bc] hover:bg-[#e1d6ca]'
+                ? 'bg-[#511f1f] text-[#f5f5f5]'
+                : 'bg-[#f5f5f5] text-[#1c1c1c] border border-[#dbdbdb] hover:bg-[#e4e4e4]'
             }`}
           >
             <ShieldAlert size={16} /> AT&amp;C Loss &amp; Theft Triangulation
@@ -221,8 +221,8 @@ export default function IndiaIntelligencePage() {
             onClick={() => setActiveTab('surgical')}
             className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium transition-all ${
               activeTab === 'surgical'
-                ? 'bg-[#3b1922] text-[#f4efe9]'
-                : 'bg-[#ebe3da] text-[#3b2d31] border border-[#d5c9bc] hover:bg-[#e1d6ca]'
+                ? 'bg-[#511f1f] text-[#f5f5f5]'
+                : 'bg-[#f5f5f5] text-[#1c1c1c] border border-[#dbdbdb] hover:bg-[#e4e4e4]'
             }`}
           >
             <Sliders size={16} /> Heatwave Surgical Load Advisor
@@ -239,9 +239,9 @@ export default function IndiaIntelligencePage() {
         {activeTab === 'atc' && atcData && (
           <div className="space-y-6">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[#faf7f3] border border-[#ddd2c6] rounded-2xl p-5">
-                <div className="text-xs font-mono text-[#5e4f53]">ASSETS ANALYZED</div>
-                <div className="text-2xl font-bold text-[#1c1215] mt-1">{atcData.summary.total_analyzed}</div>
+              <div className="bg-[#ffffff] border border-[#dbdbdb] rounded-2xl p-5">
+                <div className="text-xs font-mono text-[#686868]">ASSETS ANALYZED</div>
+                <div className="text-2xl font-bold text-[#1c1c1c] mt-1">{atcData.summary.total_analyzed}</div>
               </div>
               <div className="bg-[#fff1f2] border border-[#fecdd3] rounded-2xl p-5">
                 <div className="text-xs font-mono text-[#9f1239]">SUSPECTED HOOKING / THEFT</div>
@@ -251,7 +251,7 @@ export default function IndiaIntelligencePage() {
                 <div className="text-xs font-mono text-[#92400e]">TECHNICAL OVERLOADS</div>
                 <div className="text-2xl font-bold text-[#92400e] mt-1">{atcData.summary.technical_overload_count}</div>
               </div>
-              <div className="bg-[#3b1922] text-[#f4efe9] rounded-2xl p-5">
+              <div className="bg-[#511f1f] text-[#f5f5f5] rounded-2xl p-5">
                 <div className="text-xs font-mono text-[#e7dad6] flex items-center gap-1">
                   <IndianRupee size={12} /> EST. MONTHLY LEAKAGE
                 </div>
@@ -275,8 +275,8 @@ export default function IndiaIntelligencePage() {
                   onClick={() => setAtcFilter(key)}
                   className={`px-4 py-1.5 rounded-full text-xs font-medium border ${
                     atcFilter === key
-                      ? 'bg-[#3b1922] text-[#f4efe9] border-[#3b1922]'
-                      : 'bg-[#ebe3da] text-[#3b2d31] border-[#d5c9bc] hover:bg-[#e1d6ca]'
+                      ? 'bg-[#511f1f] text-[#f5f5f5] border-[#511f1f]'
+                      : 'bg-[#f5f5f5] text-[#1c1c1c] border-[#dbdbdb] hover:bg-[#e4e4e4]'
                   }`}
                 >
                   {label}
@@ -296,33 +296,33 @@ export default function IndiaIntelligencePage() {
                 return (
                   <div
                     key={item.asset_id}
-                    className="bg-[#faf7f3] border border-[#ddd2c6] rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    className="bg-[#ffffff] border border-[#dbdbdb] rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                   >
                     <div className="space-y-1.5 max-w-2xl">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="font-semibold text-[#1c1215]">{item.asset_name}</span>
-                        <span className="text-xs font-mono text-[#5e4f53]">
+                        <span className="font-semibold text-[#1c1c1c]">{item.asset_name}</span>
+                        <span className="text-xs font-mono text-[#686868]">
                           {item.asset_id} · {item.region}
                         </span>
                         <span className={`text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${badgeStyle}`}>
                           {item.classification.replace(/_/g, ' ')}
                         </span>
                       </div>
-                      <p className="text-xs text-[#5e4f53] leading-relaxed">{item.evidence}</p>
+                      <p className="text-xs text-[#686868] leading-relaxed">{item.evidence}</p>
                     </div>
 
                     <div className="grid grid-cols-3 gap-5 text-right shrink-0">
                       <div>
-                        <div className="text-[11px] font-mono text-[#6e5d61]">TECH LOSS</div>
-                        <div className="text-sm font-bold text-[#1c1215]">{item.technical_loss_pct}%</div>
+                        <div className="text-[11px] font-mono text-[#686868]">TECH LOSS</div>
+                        <div className="text-sm font-bold text-[#1c1c1c]">{item.technical_loss_pct}%</div>
                       </div>
                       <div>
-                        <div className="text-[11px] font-mono text-[#6e5d61]">UNEXPLAINED</div>
+                        <div className="text-[11px] font-mono text-[#686868]">UNEXPLAINED</div>
                         <div className="text-sm font-bold text-[#9f1239]">{item.unexplained_delta_pct}%</div>
                       </div>
                       <div>
-                        <div className="text-[11px] font-mono text-[#6e5d61]">EST. LEAKAGE</div>
-                        <div className="text-sm font-bold text-[#3b1922]">₹{item.est_monthly_leakage_lakhs} L/mo</div>
+                        <div className="text-[11px] font-mono text-[#686868]">EST. LEAKAGE</div>
+                        <div className="text-sm font-bold text-[#511f1f]">₹{item.est_monthly_leakage_lakhs} L/mo</div>
                       </div>
                     </div>
                   </div>
@@ -336,15 +336,15 @@ export default function IndiaIntelligencePage() {
         {activeTab === 'surgical' && surgicalData && (
           <div className="space-y-6">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[#faf7f3] border border-[#ddd2c6] rounded-2xl p-5">
+              <div className="bg-[#ffffff] border border-[#dbdbdb] rounded-2xl p-5">
                 <div className="text-xs font-mono text-[#92400e] flex items-center gap-1">
                   <Flame size={12} /> STRESSED ASSETS
                 </div>
-                <div className="text-2xl font-bold text-[#1c1215] mt-1">{surgicalData.summary.stressed_assets}</div>
+                <div className="text-2xl font-bold text-[#1c1c1c] mt-1">{surgicalData.summary.stressed_assets}</div>
               </div>
-              <div className="bg-[#faf7f3] border border-[#ddd2c6] rounded-2xl p-5">
-                <div className="text-xs font-mono text-[#5e4f53]">AVG PHASE UNBALANCE</div>
-                <div className="text-2xl font-bold text-[#3b1922] mt-1">
+              <div className="bg-[#ffffff] border border-[#dbdbdb] rounded-2xl p-5">
+                <div className="text-xs font-mono text-[#686868]">AVG PHASE UNBALANCE</div>
+                <div className="text-2xl font-bold text-[#511f1f] mt-1">
                   {surgicalData.summary.avg_phase_unbalance_pct}%
                 </div>
               </div>
@@ -356,7 +356,7 @@ export default function IndiaIntelligencePage() {
                   {surgicalData.summary.customers_protected_from_blackout.toLocaleString('en-IN')}
                 </div>
               </div>
-              <div className="bg-[#3b1922] text-[#f4efe9] rounded-2xl p-5">
+              <div className="bg-[#511f1f] text-[#f5f5f5] rounded-2xl p-5">
                 <div className="text-xs font-mono text-[#e7dad6] flex items-center gap-1">
                   <Clock size={12} /> THERMAL MARGIN GAINED
                 </div>
@@ -379,13 +379,13 @@ export default function IndiaIntelligencePage() {
                 return (
                   <div
                     key={rec.asset_id}
-                    className="bg-[#faf7f3] border border-[#ddd2c6] rounded-2xl p-6 flex flex-col justify-between gap-5"
+                    className="bg-[#ffffff] border border-[#dbdbdb] rounded-2xl p-6 flex flex-col justify-between gap-5"
                   >
                     <div className="space-y-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <div className="font-semibold text-lg text-[#1c1215]">{rec.asset_name}</div>
-                          <div className="text-xs font-mono text-[#5e4f53]">
+                          <div className="font-semibold text-lg text-[#1c1c1c]">{rec.asset_name}</div>
+                          <div className="text-xs font-mono text-[#686868]">
                             {rec.asset_id} · {rec.region} · Ambient {rec.ambient_temp_c}°C · Hotspot {rec.hotspot_temp_c}°C
                           </div>
                         </div>
@@ -395,7 +395,7 @@ export default function IndiaIntelligencePage() {
                       </div>
 
                       {/* R / Y / B Phase Load Bars */}
-                      <div className="grid grid-cols-3 gap-3 bg-[#ebe3da] p-3.5 rounded-2xl border border-[#d5c9bc]">
+                      <div className="grid grid-cols-3 gap-3 bg-[#f5f5f5] p-3.5 rounded-2xl border border-[#dbdbdb]">
                         {(['r', 'y', 'b'] as const).map((phase) => {
                           const val = rec.phases[phase]
                           const barColor =
@@ -403,10 +403,10 @@ export default function IndiaIntelligencePage() {
                           return (
                             <div key={phase}>
                               <div className="flex justify-between text-xs font-mono mb-1">
-                                <span className="text-[#5e4f53] uppercase">Phase {phase}</span>
-                                <span className="text-[#1c1215] font-semibold">{val}%</span>
+                                <span className="text-[#686868] uppercase">Phase {phase}</span>
+                                <span className="text-[#1c1c1c] font-semibold">{val}%</span>
                               </div>
-                              <div className="h-2 bg-[#d5c9bc] rounded-full overflow-hidden">
+                              <div className="h-2 bg-[#dbdbdb] rounded-full overflow-hidden">
                                 <div
                                   className={`h-full ${barColor}`}
                                   style={{ width: `${Math.min(100, val)}%` }}
@@ -418,11 +418,11 @@ export default function IndiaIntelligencePage() {
                       </div>
 
                       <div>
-                        <div className="text-sm font-semibold text-[#3b1922] mb-2">{rec.action_title}</div>
+                        <div className="text-sm font-semibold text-[#511f1f] mb-2">{rec.action_title}</div>
                         <ul className="space-y-1.5">
                           {rec.action_steps.map((step) => (
                             <li key={step} className="text-xs text-[#493b3f] flex items-start gap-2">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#3b1922] mt-1.5 shrink-0" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#511f1f] mt-1.5 shrink-0" />
                               {step}
                             </li>
                           ))}
@@ -431,7 +431,7 @@ export default function IndiaIntelligencePage() {
                     </div>
 
                     {rec.urgency !== 'STABLE' && (
-                      <div className="flex items-center justify-between pt-3 border-t border-[#e6ddd2]">
+                      <div className="flex items-center justify-between pt-3 border-t border-[#e4e4e4]">
                         <div className="text-xs font-mono text-[#15803d]">
                           +{rec.hours_to_failure_gained}h life gained · {rec.customers_protected.toLocaleString('en-IN')} online
                         </div>
@@ -445,7 +445,7 @@ export default function IndiaIntelligencePage() {
                             type="button"
                             disabled={dispatchingId === rec.asset_id}
                             onClick={() => handleDispatch(rec)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#3b1922] hover:bg-[#281016] text-[#f4efe9] font-medium text-xs transition-all disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#511f1f] hover:bg-[#3e1717] text-[#f5f5f5] font-medium text-xs transition-all disabled:opacity-50"
                           >
                             <Send size={13} />
                             {dispatchingId === rec.asset_id ? 'Dispatching...' : 'Dispatch Surgical Action'}

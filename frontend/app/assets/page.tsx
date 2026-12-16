@@ -59,7 +59,7 @@ export default function AssetsPage() {
           </div>
           <div className="table-wrap mt-4" style={{ maxHeight: 'calc(100vh - 250px)', overflowY: 'auto' }}>
             <table>
-              <thead style={{ position: 'sticky', top: 0, background: '#faf7f3', zIndex: 1 }}>
+              <thead style={{ position: 'sticky', top: 0, background: '#ffffff', zIndex: 1 }}>
                 <tr>
                   <th>ASSET</th>
                   <th>REGION</th>
@@ -79,7 +79,7 @@ export default function AssetsPage() {
                       </div>
                     </td>
                     <td>{asset.region} / {asset.zone}</td>
-                    <td>{asset.asset_type} <span className="text-[#5e4f53] text-xs ml-1">({asset.rated_power_mva} MVA)</span></td>
+                    <td>{asset.asset_type} <span className="text-[#686868] text-xs ml-1">({asset.rated_power_mva} MVA)</span></td>
                     <td>
                       <div className="health-cell">
                         <div className="health-bar"><i style={{ width: `${asset.health_score || 0}%` }} className={(asset.health_score || 0) < 40 ? 'red' : (asset.health_score || 0) < 65 ? 'amber' : 'green'} /></div>
@@ -91,7 +91,7 @@ export default function AssetsPage() {
                   </tr>
                 ))}
                 {filteredAssets.length === 0 && (
-                  <tr><td colSpan={6} className="text-center text-[#5e4f53] py-8">No matching assets found.</td></tr>
+                  <tr><td colSpan={6} className="text-center text-[#686868] py-8">No matching assets found.</td></tr>
                 )}
               </tbody>
             </table>

@@ -90,12 +90,12 @@ export default function ProfilePage() {
             {activeTab === 'overview' && (
               <div className="settings-section animate-fade-in-up">
                 <h3>User Overview</h3>
-                <div className="flex items-center gap-6 mb-8 pb-8 border-b border-[#e6ddd2]">
+                <div className="flex items-center gap-6 mb-8 pb-8 border-b border-[#e4e4e4]">
                   <div className="profile-avatar-large">PG</div>
                   <div>
-                    <h2 className="text-2xl font-bold text-[#1c1215] mb-1">{user ? user.name : 'Pal Ghori'}</h2>
-                    <p className="text-[#3b1922] font-semibold text-sm tracking-widest uppercase mb-2">{user ? `${user.role} · Grid Operations` : 'Director, Grid Operations'}</p>
-                    <div className="flex items-center gap-4 text-xs text-[#5e4f53]">
+                    <h2 className="text-2xl font-bold text-[#1c1c1c] mb-1">{user ? user.name : 'Pal Ghori'}</h2>
+                    <p className="text-[#511f1f] font-semibold text-sm tracking-widest uppercase mb-2">{user ? `${user.role} · Grid Operations` : 'Director, Grid Operations'}</p>
+                    <div className="flex items-center gap-4 text-xs text-[#686868]">
                       <span className="flex items-center gap-1"><MapPin size={14} /> {user ? user.region : 'India Grid Region'}</span>
                       <span className="flex items-center gap-1"><Mail size={14} /> {user ? user.email : 'admin@gridguard.in'}</span>
                     </div>
@@ -169,7 +169,7 @@ export default function ProfilePage() {
                 
                 <div className="setting-row">
                   <div className="setting-info">
-                    <h4 className="flex items-center gap-2"><Smartphone size={16} className="text-[#3b1922]" /> Two-Factor Authentication</h4>
+                    <h4 className="flex items-center gap-2"><Smartphone size={16} className="text-[#511f1f]" /> Two-Factor Authentication</h4>
                     <p>Authenticator app is currently configured and required for login.</p>
                   </div>
                   <button className="button">Manage 2FA</button>
@@ -191,11 +191,11 @@ export default function ProfilePage() {
                     ) : (
                       <div className="space-y-2 mt-2">
                         {sessions.map((s) => (
-                          <div key={s.session_id} className="text-xs bg-[#ebe3da] border border-[#ddd2c6] rounded-xl p-2.5 flex items-center justify-between gap-3">
+                          <div key={s.session_id} className="text-xs bg-[#f5f5f5] border border-[#dbdbdb] rounded-xl p-2.5 flex items-center justify-between gap-3">
                             <div>
-                              <strong className="text-[#1c1215]">{s.email || s.user_id}</strong> ({s.role})
+                              <strong className="text-[#1c1c1c]">{s.email || s.user_id}</strong> ({s.role})
                               {s.session_id === currentSid && <span className="ml-2 text-[#15803d] font-mono">[CURRENT]</span>}
-                              <div className="text-[#5e4f53] font-mono">IP: {s.ip_address} · Last active: {new Date(s.last_seen_at).toLocaleTimeString()}</div>
+                              <div className="text-[#686868] font-mono">IP: {s.ip_address} · Last active: {new Date(s.last_seen_at).toLocaleTimeString()}</div>
                             </div>
                             <button
                               type="button"
@@ -259,7 +259,7 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                <div className="setting-row mt-8 pt-6 border-t border-[#e6ddd2]">
+                <div className="setting-row mt-8 pt-6 border-t border-[#e4e4e4]">
                   <button
                     type="button"
                     onClick={async () => {

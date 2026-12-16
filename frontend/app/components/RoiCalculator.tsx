@@ -49,7 +49,7 @@ export default function RoiCalculator() {
         <h2 className="font-sans text-3xl md:text-5xl font-semibold tracking-tight text-[#1c1c1c] max-w-3xl leading-[1.12]">
           Calculate Your Annual Transformer Savings
         </h2>
-        <p className="text-[#5e4f53] text-base md:text-lg max-w-2xl leading-relaxed">
+        <p className="text-[#686868] text-base md:text-lg max-w-2xl leading-relaxed">
           Model how early thermal and phase-unbalance intervention reduces Distribution Transformer burnouts across your circle or industrial park.
         </p>
       </div>
@@ -77,7 +77,7 @@ export default function RoiCalculator() {
                 onChange={(e) => setTransformers(Number(e.target.value))}
                 className="w-full accent-[#511f1f] cursor-pointer"
               />
-              <div className="flex justify-between text-xs text-[#6e5d61] mt-1 font-mono">
+              <div className="flex justify-between text-xs text-[#686868] mt-1 font-mono">
                 <span>25 (Industrial Park)</span>
                 <span>2,500 (DISCOM Circle)</span>
               </div>
@@ -102,7 +102,7 @@ export default function RoiCalculator() {
                 onChange={(e) => setFailureRate(Number(e.target.value))}
                 className="w-full accent-[#511f1f] cursor-pointer"
               />
-              <div className="flex justify-between text-xs text-[#6e5d61] mt-1 font-mono">
+              <div className="flex justify-between text-xs text-[#686868] mt-1 font-mono">
                 <span>2% (Urban / Modern)</span>
                 <span>20% (High-Stress Rural)</span>
               </div>
@@ -127,7 +127,7 @@ export default function RoiCalculator() {
                 onChange={(e) => setCostPerFailureLakhs(Number(e.target.value))}
                 className="w-full accent-[#511f1f] cursor-pointer"
               />
-              <div className="flex justify-between text-xs text-[#6e5d61] mt-1 font-mono">
+              <div className="flex justify-between text-xs text-[#686868] mt-1 font-mono">
                 <span>₹4.0 L (100 kVA)</span>
                 <span>₹25.0 L (1 MVA+ / Industrial)</span>
               </div>
@@ -152,14 +152,14 @@ export default function RoiCalculator() {
                 onChange={(e) => setPeakAmbientC(Number(e.target.value))}
                 className="w-full accent-[#511f1f] cursor-pointer"
               />
-              <div className="flex justify-between text-xs text-[#6e5d61] mt-1 font-mono">
+              <div className="flex justify-between text-xs text-[#686868] mt-1 font-mono">
                 <span>34°C (Moderate)</span>
                 <span>49°C (Severe Heatwave)</span>
               </div>
             </div>
           </div>
 
-          <p className="text-xs text-[#6e5d61] border-t border-[#dbdbdb] pt-4">
+          <p className="text-xs text-[#686868] border-t border-[#dbdbdb] pt-4">
             * Planning estimate assuming {metrics.reductionPct}% preventable thermal/unbalance failures when 48–72h early warnings trigger surgical phase balancing.
           </p>
         </div>

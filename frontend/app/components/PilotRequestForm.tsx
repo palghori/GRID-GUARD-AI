@@ -44,7 +44,7 @@ export default function PilotRequestForm() {
             <h2 className="font-sans text-3xl md:text-4xl font-semibold tracking-tight text-[#1c1c1c] leading-[1.15]">
               Deploy on One Feeder Circle
             </h2>
-            <p className="text-sm md:text-base text-[#5e4f53] max-w-md">
+            <p className="text-sm md:text-base text-[#686868] max-w-md">
               Validate thermal alerts and AT&amp;C loss flags on your own DTU, CSV, or SCADA telemetry in under 2 weeks.
             </p>
           </div>
@@ -55,7 +55,7 @@ export default function PilotRequestForm() {
                 <CheckCircle2 size={24} />
               </div>
               <h3 className="font-sans text-xl font-semibold text-[#1c1c1c]">Pilot Request Recorded</h3>
-              <p className="text-sm text-[#5e4f53]">
+              <p className="text-sm text-[#686868]">
                 Thank you, <strong className="text-[#1c1c1c]">{orgName}</strong>. We have logged your onboarding brief for{' '}
                 <strong className="text-[#1c1c1c]">{dtCount}</strong> and will reach out at{' '}
                 <strong className="text-[#511f1f]">{email}</strong>.
