@@ -43,10 +43,10 @@ export default function RoiCalculator() {
   return (
     <section id="roi-calculator" className="py-20 px-6 max-w-6xl mx-auto font-sans">
       <div className="flex flex-col items-center text-center gap-3 mb-12">
-        <span className="px-3.5 py-1 rounded-full text-xs font-medium tracking-wide bg-[#ebe3da] text-[#3b1922] border border-[#d8cec3]">
+        <span className="px-3.5 py-1 rounded-lg text-xs font-medium tracking-wide bg-[#ffffff] text-[#511f1f] border border-[#dbdbdb]">
           Financial Impact Estimator
         </span>
-        <h2 className="font-sans text-3xl md:text-5xl font-semibold tracking-tight text-[#1c1215] max-w-3xl leading-[1.12]">
+        <h2 className="font-sans text-3xl md:text-5xl font-semibold tracking-tight text-[#1c1c1c] max-w-3xl leading-[1.12]">
           Calculate Your Annual Transformer Savings
         </h2>
         <p className="text-[#5e4f53] text-base md:text-lg max-w-2xl leading-relaxed">
@@ -56,14 +56,14 @@ export default function RoiCalculator() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Controls Card */}
-        <div className="lg:col-span-7 bg-[#ebe3da]/75 border border-[#ddd2c6] rounded-3xl p-6 md:p-9 flex flex-col justify-between gap-7">
+        <div className="lg:col-span-7 bg-[#ffffff]/75 border border-[#dbdbdb] rounded-xl p-6 md:p-9 flex flex-col justify-between gap-7">
           <div className="space-y-6">
             <div>
               <div className="flex justify-between items-center mb-2">
-                <label htmlFor="dt-count" className="text-sm font-medium text-[#1c1215]">
+                <label htmlFor="dt-count" className="text-sm font-medium text-[#1c1c1c]">
                   Monitored Distribution Transformers (11kV / 33kV)
                 </label>
-                <span className="text-xs font-mono font-semibold text-[#f4efe9] bg-[#3b1922] px-3 py-1 rounded-full">
+                <span className="text-xs font-mono font-semibold text-[#f5f5f5] bg-[#511f1f] px-3 py-1 rounded-lg">
                   {transformers.toLocaleString('en-IN')} DTs
                 </span>
               </div>
@@ -75,7 +75,7 @@ export default function RoiCalculator() {
                 step={25}
                 value={transformers}
                 onChange={(e) => setTransformers(Number(e.target.value))}
-                className="w-full accent-[#3b1922] cursor-pointer"
+                className="w-full accent-[#511f1f] cursor-pointer"
               />
               <div className="flex justify-between text-xs text-[#6e5d61] mt-1 font-mono">
                 <span>25 (Industrial Park)</span>
@@ -85,10 +85,10 @@ export default function RoiCalculator() {
 
             <div>
               <div className="flex justify-between items-center mb-2">
-                <label htmlFor="failure-rate" className="text-sm font-medium text-[#1c1215]">
+                <label htmlFor="failure-rate" className="text-sm font-medium text-[#1c1c1c]">
                   Current Annual DT Failure Rate
                 </label>
-                <span className="text-xs font-mono font-semibold text-[#f4efe9] bg-[#3b1922] px-3 py-1 rounded-full">
+                <span className="text-xs font-mono font-semibold text-[#f5f5f5] bg-[#511f1f] px-3 py-1 rounded-lg">
                   {failureRate}% / yr
                 </span>
               </div>
@@ -100,7 +100,7 @@ export default function RoiCalculator() {
                 step={1}
                 value={failureRate}
                 onChange={(e) => setFailureRate(Number(e.target.value))}
-                className="w-full accent-[#3b1922] cursor-pointer"
+                className="w-full accent-[#511f1f] cursor-pointer"
               />
               <div className="flex justify-between text-xs text-[#6e5d61] mt-1 font-mono">
                 <span>2% (Urban / Modern)</span>
@@ -110,10 +110,10 @@ export default function RoiCalculator() {
 
             <div>
               <div className="flex justify-between items-center mb-2">
-                <label htmlFor="failure-cost" className="text-sm font-medium text-[#1c1215]">
+                <label htmlFor="failure-cost" className="text-sm font-medium text-[#1c1c1c]">
                   Avg. Replacement + Downtime Cost per Failure
                 </label>
-                <span className="text-xs font-mono font-semibold text-[#f4efe9] bg-[#3b1922] px-3 py-1 rounded-full">
+                <span className="text-xs font-mono font-semibold text-[#f5f5f5] bg-[#511f1f] px-3 py-1 rounded-lg">
                   ₹{costPerFailureLakhs.toFixed(1)} Lakhs
                 </span>
               </div>
@@ -125,7 +125,7 @@ export default function RoiCalculator() {
                 step={0.5}
                 value={costPerFailureLakhs}
                 onChange={(e) => setCostPerFailureLakhs(Number(e.target.value))}
-                className="w-full accent-[#3b1922] cursor-pointer"
+                className="w-full accent-[#511f1f] cursor-pointer"
               />
               <div className="flex justify-between text-xs text-[#6e5d61] mt-1 font-mono">
                 <span>₹4.0 L (100 kVA)</span>
@@ -135,10 +135,10 @@ export default function RoiCalculator() {
 
             <div>
               <div className="flex justify-between items-center mb-2">
-                <label htmlFor="ambient-temp" className="text-sm font-medium text-[#1c1215]">
+                <label htmlFor="ambient-temp" className="text-sm font-medium text-[#1c1c1c]">
                   Peak Summer Ambient Temperature
                 </label>
-                <span className="text-xs font-mono font-semibold text-[#f4efe9] bg-[#3b1922] px-3 py-1 rounded-full">
+                <span className="text-xs font-mono font-semibold text-[#f5f5f5] bg-[#511f1f] px-3 py-1 rounded-lg">
                   {peakAmbientC}°C
                 </span>
               </div>
@@ -150,7 +150,7 @@ export default function RoiCalculator() {
                 step={1}
                 value={peakAmbientC}
                 onChange={(e) => setPeakAmbientC(Number(e.target.value))}
-                className="w-full accent-[#3b1922] cursor-pointer"
+                className="w-full accent-[#511f1f] cursor-pointer"
               />
               <div className="flex justify-between text-xs text-[#6e5d61] mt-1 font-mono">
                 <span>34°C (Moderate)</span>
@@ -159,13 +159,13 @@ export default function RoiCalculator() {
             </div>
           </div>
 
-          <p className="text-xs text-[#6e5d61] border-t border-[#d8cec3] pt-4">
+          <p className="text-xs text-[#6e5d61] border-t border-[#dbdbdb] pt-4">
             * Planning estimate assuming {metrics.reductionPct}% preventable thermal/unbalance failures when 48–72h early warnings trigger surgical phase balancing.
           </p>
         </div>
 
         {/* Output Card — Deep Burgundy Editorial Contrast */}
-        <div className="lg:col-span-5 rounded-3xl p-7 md:p-9 bg-[#3b1922] text-[#f4efe9] flex flex-col justify-between gap-6 shadow-xl">
+        <div className="lg:col-span-5 rounded-xl p-7 md:p-9 bg-[#511f1f] text-[#f5f5f5] flex flex-col justify-between gap-6 shadow-xl">
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-widest text-[#e7cfc8]">
               <IndianRupee size={13} /> Estimated Annual Value
@@ -213,9 +213,9 @@ export default function RoiCalculator() {
 
           <Link
             href={isSignedIn ? '/india-intelligence' : '/login?next=%2Findia-intelligence'}
-            className="w-full inline-flex items-center justify-center gap-2 bg-[#f4efe9] hover:bg-white text-[#1c1215] font-semibold py-3.5 px-6 rounded-full transition-all text-sm"
+            className="w-full inline-flex items-center justify-center gap-2 bg-[#f5f5f5] hover:bg-white text-[#1c1c1c] font-semibold py-3.5 px-6 rounded-lg transition-all text-sm"
           >
-            {!isSignedIn && <Lock size={14} className="text-[#3b1922]" />}
+            {!isSignedIn && <Lock size={14} className="text-[#511f1f]" />}
             {isSignedIn ? 'Inspect Live India Grid AI' : 'Sign In to Inspect India Grid AI'} <ArrowRight size={16} />
           </Link>
         </div>
