@@ -59,7 +59,7 @@ export default function AssetsPage() {
           </div>
           <div className="table-wrap mt-4" style={{ maxHeight: 'calc(100vh - 250px)', overflowY: 'auto' }}>
             <table>
-              <thead style={{ position: 'sticky', top: 0, background: '#ffffff', zIndex: 1 }}>
+              <thead style={{ position: 'sticky', top: 0, background: 'var(--card)', zIndex: 1 }}>
                 <tr>
                   <th>ASSET</th>
                   <th>REGION</th>

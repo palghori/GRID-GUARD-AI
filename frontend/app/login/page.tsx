@@ -83,7 +83,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] flex items-center justify-center p-6 font-sans">
+    <div className="gg-public min-h-screen bg-[var(--background)] text-[var(--foreground)] flex items-center justify-center p-6 font-sans">
       <div className="w-full max-w-md bg-[var(--card)] rounded-[var(--radius)] p-8 border border-[var(--border)] space-y-6">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5 text-[var(--foreground)] no-underline">

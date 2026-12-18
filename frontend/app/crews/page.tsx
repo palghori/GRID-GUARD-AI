@@ -50,7 +50,7 @@ export default function CrewsPage() {
               <div key={crew.crew_id} className="p-4 bg-[var(--background)] rounded border border-[var(--border)] flex flex-col">
                 <div className="flex justify-between items-center mb-3">
                   <h3 className="font-bold flex items-center gap-2"><Truck size={16} className="text-[var(--primary)]" /> {crew.crew_id}</h3>
-                  <span className={`text-xs px-2 py-1 rounded border ${crew.status === 'AVAILABLE' ? 'border-green-900/50 text-green-500 bg-green-950/30' : 'border-blue-900/50 text-blue-400 bg-blue-950/30'}`}>
+                  <span className={`text-xs px-2 py-1 rounded border ${crew.status === 'AVAILABLE' ? 'border-[var(--green-border)] text-[var(--green)] bg-[var(--green-bg)]' : 'border-[var(--blue-border)] text-[var(--blue)] bg-[var(--blue-bg)]'}`}>
                     {crew.status}
                   </span>
                 </div>

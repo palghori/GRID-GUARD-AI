@@ -22,11 +22,8 @@ export default function ModuleLockedPage({ params }: { params: { module: string 
       <Topbar />
 
       <div className="content flex items-center justify-center h-[calc(100vh-80px)]">
-        <div className="max-w-md w-full text-center p-8 bg-[var(--background)] rounded-xl border border-[var(--border)] shadow-2xl relative overflow-hidden">
-          {/* Decorative background glow */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-32 bg-amber-500/20 blur-[50px] rounded-full pointer-events-none" />
-          
-          <div className="w-16 h-16 bg-[var(--background)] border border-[var(--border)] rounded-xl flex items-center justify-center mx-auto mb-6 shadow-inner relative z-10">
+        <div className="max-w-md w-full text-center p-8 bg-[var(--card)] rounded-[var(--radius)] border border-[var(--border)] relative overflow-hidden">
+          <div className="w-16 h-16 bg-[var(--background)] border border-[var(--border)] rounded-[var(--radius)] flex items-center justify-center mx-auto mb-6 relative z-10">
             <Lock size={28} className="text-[var(--primary)]" />
           </div>
           

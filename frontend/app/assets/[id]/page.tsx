@@ -124,13 +124,13 @@ export default function AssetProfile() {
                     <YAxis yAxisId="left" stroke="var(--muted-foreground)" domain={['auto', 'auto']} />
                     <YAxis yAxisId="right" orientation="right" stroke="var(--muted-foreground)" domain={[0, 100]} />
                     <Tooltip 
-                      contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #dbdbdb' }}
+                      contentStyle={{ backgroundColor: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}
                       labelFormatter={(label) => new Date(String(label ?? '')).toLocaleString()}
                     />
                     <Legend />
-                    <Line yAxisId="left" type="monotone" dataKey="temperature" name="Temp (°C)" stroke="#ef4444" dot={false} strokeWidth={2} />
-                    {asset.asset_type === 'Transformer' && <Line yAxisId="left" type="monotone" dataKey="hydrogen" name="H2 (ppm)" stroke="#eab308" dot={false} strokeWidth={2} />}
-                    <Line yAxisId="right" type="monotone" dataKey="load_percent" name="Load (%)" stroke="#3b82f6" dot={false} strokeWidth={2} />
+                    <Line yAxisId="left" type="monotone" dataKey="temperature" name="Temp (°C)" stroke="var(--red)" dot={false} strokeWidth={2} />
+                    {asset.asset_type === 'Transformer' && <Line yAxisId="left" type="monotone" dataKey="hydrogen" name="H2 (ppm)" stroke="var(--amber)" dot={false} strokeWidth={2} />}
+                    <Line yAxisId="right" type="monotone" dataKey="load_percent" name="Load (%)" stroke="var(--primary)" dot={false} strokeWidth={2} />
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
@@ -157,7 +157,7 @@ export default function AssetProfile() {
                     </li>
                   ))}
                   {(!asset.health_score?.contributors || JSON.parse(asset.health_score.contributors).length === 0) && (
-                    <li className="text-sm text-[var(--muted-foreground)] flex items-center"><ShieldCheck size={14} className="mr-2 text-green-500" /> All systems nominal</li>
+                    <li className="text-sm text-[var(--muted-foreground)] flex items-center"><ShieldCheck size={14} className="mr-2 text-[var(--green)]" /> All systems nominal</li>
                   )}
                 </ul>
               </div>
@@ -171,7 +171,7 @@ export default function AssetProfile() {
                         <span className="capitalize">{feature.feature.replace('_', ' ')}</span>
                         <div className="flex items-center w-32">
                           <div className="h-1.5 w-full bg-[var(--muted)] rounded-full overflow-hidden">
-                            <div className="h-full bg-red-500" style={{ width: `${Math.min(100, feature.importance * 100)}%` }} />
+                            <div className="h-full bg-[var(--primary)]" style={{ width: `${Math.min(100, feature.importance * 100)}%` }} />
                           </div>
                         </div>
                       </li>
@@ -225,7 +225,7 @@ export default function AssetProfile() {
                     <div className="text-sm font-semibold">Bushing Tan Delta</div>
                     <div className="text-xs text-[var(--muted-foreground)]">Insulation degradation</div>
                   </div>
-                  <div className={`text-lg font-bold ${latestSensor.bushing_tandelta > 0.5 ? 'text-[var(--primary)]' : 'text-green-500'}`}>
+                  <div className={`text-lg font-bold ${latestSensor.bushing_tandelta > 0.5 ? 'text-[var(--amber)]' : 'text-[var(--green)]'}`}>
                     {latestSensor.bushing_tandelta}%
                   </div>
                 </div>

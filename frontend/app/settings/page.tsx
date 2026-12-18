@@ -86,11 +86,11 @@ export default function SettingsPage() {
                   <div className="space-y-4 max-w-xl">
                     <div>
                       <label className="block text-sm font-semibold text-[var(--foreground)] mb-1">Workspace Name</label>
-                      <input type="text" defaultValue="GRIDGUARD Global" className="w-full bg-[var(--card)] border border-[var(--border)] rounded px-4 py-2 text-[var(--foreground)] focus:outline-none focus:border-blue-500" />
+                      <input type="text" defaultValue="GRIDGUARD Global" className="w-full bg-[var(--card)] border border-[var(--border)] rounded px-4 py-2 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
                     </div>
                     <div>
                       <label className="block text-sm font-semibold text-[var(--foreground)] mb-1">System Timezone</label>
-                      <select className="w-full bg-[var(--card)] border border-[var(--border)] rounded px-4 py-2 text-[var(--foreground)] focus:outline-none focus:border-blue-500 appearance-none">
+                      <select className="w-full bg-[var(--card)] border border-[var(--border)] rounded px-4 py-2 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] appearance-none">
                         <option>UTC (Coordinated Universal Time)</option>
                         <option>EST (Eastern Standard Time)</option>
                         <option>PST (Pacific Standard Time)</option>
@@ -145,7 +145,7 @@ export default function SettingsPage() {
                       </button>
                     </div>
                   </div>
-                  <button className="mt-4 text-sm font-medium text-blue-400 hover:text-blue-300 transition-colors">+ Generate New Key</button>
+                  <button className="mt-4 text-sm font-medium text-[var(--primary)] hover:underline transition-colors">+ Generate New Key</button>
                 </div>
 
                 <hr className="border-[var(--border)]" />
@@ -186,7 +186,7 @@ export default function SettingsPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <h2 className="text-xl font-bold">Predictive Risk Engine</h2>
-                    <span className="bg-blue-500/20 text-blue-400 text-xs px-2 py-0.5 rounded font-bold uppercase">v2.4.1</span>
+                    <span className="bg-[var(--card-raised)] text-[var(--primary)] border border-[var(--border)] text-xs px-2 py-0.5 rounded font-bold uppercase">v2.4.1</span>
                   </div>
                   <p className="text-[var(--muted-foreground)] text-sm mb-5">Tune the sensitivity and autonomous actions of the ML models.</p>
                   
@@ -194,15 +194,15 @@ export default function SettingsPage() {
                     <div>
                       <div className="flex justify-between mb-2">
                         <label className="text-sm font-semibold text-[var(--foreground)]">Failure Probability Alert Threshold</label>
-                        <span className="text-blue-400 font-bold">75%</span>
+                        <span className="text-[var(--primary)] font-bold">75%</span>
                       </div>
-                      <input type="range" min="0" max="100" defaultValue="75" className="w-full h-2 bg-[var(--card)] rounded-lg appearance-none cursor-pointer accent-blue-500" />
+                      <input type="range" min="0" max="100" defaultValue="75" className="w-full h-2 bg-[var(--card)] rounded-lg appearance-none cursor-pointer accent-[var(--primary)]" />
                       <p className="text-xs text-[var(--muted-foreground)] mt-2">Assets with a failure probability exceeding this threshold will trigger critical alerts.</p>
                     </div>
 
                     <div className="flex items-center justify-between bg-[var(--card)] border border-[var(--border)] p-4 rounded">
                       <div>
-                        <h4 className="font-semibold text-emerald-400">Autonomous Work Order Dispatch</h4>
+                        <h4 className="font-semibold text-[var(--green)]">Autonomous Work Order Dispatch</h4>
                         <p className="text-sm text-[var(--muted-foreground)]">Automatically dispatch field crews when failure probability exceeds 90%.</p>
                       </div>
                       <div className="setting-toggle">
@@ -256,10 +256,10 @@ export default function SettingsPage() {
                           <div className="text-[var(--muted-foreground)] text-xs">pal.ghori@gridguard.ops</div>
                         </td>
                         <td className="py-4 px-2">
-                          <span className="flex items-center gap-1 text-blue-400"><Shield size={14}/> Super Admin</span>
+                          <span className="flex items-center gap-1 text-[var(--primary)]"><Shield size={14}/> Super Admin</span>
                         </td>
                         <td className="py-4 px-2">
-                          <span className="bg-green-500/10 text-green-400 px-2 py-1 rounded text-xs font-medium">Active</span>
+                          <span className="bg-[var(--green-bg)] text-[var(--green)] border border-[var(--green-border)] px-2 py-1 rounded text-xs font-medium">Active</span>
                         </td>
                         <td className="py-4 px-2 text-right text-[var(--muted-foreground)]">Edit</td>
                       </tr>
@@ -270,7 +270,7 @@ export default function SettingsPage() {
                         </td>
                         <td className="py-4 px-2">Dispatcher</td>
                         <td className="py-4 px-2">
-                          <span className="bg-green-500/10 text-green-400 px-2 py-1 rounded text-xs font-medium">Active</span>
+                          <span className="bg-[var(--green-bg)] text-[var(--green)] border border-[var(--green-border)] px-2 py-1 rounded text-xs font-medium">Active</span>
                         </td>
                         <td className="py-4 px-2 text-right text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors">Edit</td>
                       </tr>
@@ -281,7 +281,7 @@ export default function SettingsPage() {
                         </td>
                         <td className="py-4 px-2">Field Engineer</td>
                         <td className="py-4 px-2">
-                          <span className="bg-slate-500/10 text-[var(--muted-foreground)] px-2 py-1 rounded text-xs font-medium">Invited</span>
+                          <span className="bg-[var(--card-raised)] text-[var(--muted-foreground)] border border-[var(--border)] px-2 py-1 rounded text-xs font-medium">Invited</span>
                         </td>
                         <td className="py-4 px-2 text-right text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors">Edit</td>
                       </tr>

@@ -41,27 +41,27 @@ export default function RoiCalculator() {
   }, [transformers, failureRate, costPerFailureLakhs, peakAmbientC])
 
   return (
-    <section id="roi-calculator" className="gg-wrap pt-20 pb-8">
+    <section id="roi-calculator" className="gg-wrap py-20">
       <div className="gg-roi p-8 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         {/* Left: Heading & Sliders */}
         <div className="lg:col-span-7 space-y-6">
           <div className="space-y-2">
-            <p className="text-[12px] uppercase tracking-[0.1em] font-semibold text-[#E3D5BF]">
+            <p className="text-[12px] uppercase tracking-[0.12em] font-semibold text-[var(--bronze)]">
               Financial Impact Estimator
             </p>
-            <h2 className="t-h2 text-[var(--cream)]">
+            <h2 className="t-h2 text-[var(--ivory)]">
               Annual transformer savings
             </h2>
-            <p className="text-sm text-[#E3D5BF] max-w-xl">
+            <p className="text-sm text-[var(--warm-beige)] max-w-xl">
               Model CapEx &amp; SAIDI savings across your distribution circle using transformer count, failure rate, replacement cost, and peak summer ambient temperature.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
             <label className="block space-y-1.5">
-              <div className="flex justify-between text-xs text-[#E3D5BF]">
+              <div className="flex justify-between text-xs text-[var(--sand)]">
                 <span>Transformers</span>
-                <strong className="t-num text-[var(--cream)]">{transformers} DTs</strong>
+                <strong className="t-num text-[var(--ivory)]">{transformers} DTs</strong>
               </div>
               <input
                 type="range"
@@ -70,14 +70,14 @@ export default function RoiCalculator() {
                 step={25}
                 value={transformers}
                 onChange={(e) => setTransformers(Number(e.target.value))}
-                className="w-full accent-[var(--cream)] cursor-pointer"
+                className="w-full accent-[var(--bronze)] cursor-pointer"
               />
             </label>
 
             <label className="block space-y-1.5">
-              <div className="flex justify-between text-xs text-[#E3D5BF]">
+              <div className="flex justify-between text-xs text-[var(--sand)]">
                 <span>Annual failure rate</span>
-                <strong className="t-num text-[var(--cream)]">{failureRate}%</strong>
+                <strong className="t-num text-[var(--ivory)]">{failureRate}%</strong>
               </div>
               <input
                 type="range"
@@ -86,14 +86,14 @@ export default function RoiCalculator() {
                 step={1}
                 value={failureRate}
                 onChange={(e) => setFailureRate(Number(e.target.value))}
-                className="w-full accent-[var(--cream)] cursor-pointer"
+                className="w-full accent-[var(--bronze)] cursor-pointer"
               />
             </label>
 
             <label className="block space-y-1.5">
-              <div className="flex justify-between text-xs text-[#E3D5BF]">
+              <div className="flex justify-between text-xs text-[var(--sand)]">
                 <span>Replacement cost</span>
-                <strong className="t-num text-[var(--cream)]">₹{costPerFailureLakhs.toFixed(1)} L</strong>
+                <strong className="t-num text-[var(--ivory)]">₹{costPerFailureLakhs.toFixed(1)} L</strong>
               </div>
               <input
                 type="range"
@@ -102,14 +102,14 @@ export default function RoiCalculator() {
                 step={0.5}
                 value={costPerFailureLakhs}
                 onChange={(e) => setCostPerFailureLakhs(Number(e.target.value))}
-                className="w-full accent-[var(--cream)] cursor-pointer"
+                className="w-full accent-[var(--bronze)] cursor-pointer"
               />
             </label>
 
             <label className="block space-y-1.5">
-              <div className="flex justify-between text-xs text-[#E3D5BF]">
+              <div className="flex justify-between text-xs text-[var(--sand)]">
                 <span>Peak summer ambient</span>
-                <strong className="t-num text-[var(--cream)]">{peakAmbientC}°C</strong>
+                <strong className="t-num text-[var(--ivory)]">{peakAmbientC}°C</strong>
               </div>
               <input
                 type="range"
@@ -118,29 +118,29 @@ export default function RoiCalculator() {
                 step={1}
                 value={peakAmbientC}
                 onChange={(e) => setPeakAmbientC(Number(e.target.value))}
-                className="w-full accent-[var(--cream)] cursor-pointer"
+                className="w-full accent-[var(--bronze)] cursor-pointer"
               />
             </label>
           </div>
         </div>
 
         {/* Right: Hero Big Savings Number */}
-        <div className="lg:col-span-5 lg:border-l lg:border-[#6B4630] lg:pl-10 space-y-5">
+        <div className="lg:col-span-5 lg:border-l lg:border-[var(--mocha)] lg:pl-10 space-y-5">
           <div>
-            <p className="text-xs uppercase tracking-[0.08em] text-[#E3D5BF]">
+            <p className="text-xs uppercase tracking-[0.1em] text-[var(--sand)]">
               Estimated annual value
             </p>
             <div className="gg-big t-num mt-2">
               {formatInrCroresOrLakhs(metrics.annualSavingsLakhs)}
             </div>
-            <p className="text-sm text-[#E3D5BF] mt-3 t-num">
+            <p className="text-sm text-[var(--warm-beige)] mt-3 t-num">
               {metrics.preventedBurnouts} failures prevented a year · {metrics.outageHoursAvoided.toLocaleString()} hours of SAIDI saved ({metrics.reductionPct}% reduction)
             </p>
           </div>
 
           <Link
             href={isSignedIn ? '/india-intelligence' : `/login?next=${encodeURIComponent('/india-intelligence')}`}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-[var(--radius)] bg-[var(--cream)] text-[var(--brown)] hover:bg-[var(--sand)] text-sm font-semibold transition-colors"
+            className="gg-btn gg-btn-solid"
           >
             {!isSignedIn && <Lock size={14} />}
             {isSignedIn ? 'Open India Grid AI →' : 'Sign In to Inspect Feeders →'}

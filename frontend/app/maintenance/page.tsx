@@ -148,7 +148,7 @@ export default function MaintenancePage() {
               <div className="field-group flex flex-col space-y-1.5">
                 <label className="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">Target Asset</label>
                 <select 
-                  className="bg-[var(--background)] border border-[var(--border)] text-sm text-[var(--foreground)] rounded p-2 outline-none focus:border-blue-500 transition-colors"
+                  className="bg-[var(--background)] border border-[var(--border)] text-sm text-[var(--foreground)] rounded p-2 outline-none focus:border-[var(--primary)] transition-colors"
                   value={simAsset} onChange={(e) => setSimAsset(e.target.value)}
                 >
                   <option value="TX-1001">TX-1001 (Westgate Transformer 1)</option>
@@ -189,7 +189,7 @@ export default function MaintenancePage() {
                   </div>
                   <div className="pt-3 border-t border-[var(--border)]">
                     <div className="text-xs text-[var(--muted-foreground)] mb-0.5">Rerouting Plan</div>
-                    <div className="font-medium text-blue-400">{simResult.reroute}</div>
+                    <div className="font-medium text-[var(--primary)]">{simResult.reroute}</div>
                   </div>
                 </div>
               )}
@@ -206,7 +206,7 @@ export default function MaintenancePage() {
                     {day.tasks.map(task => (
                       <div key={task.id} className="flex items-center justify-between p-3 rounded bg-[var(--background)] border border-[var(--border)]">
                         <div className="flex items-center">
-                          <div className={`w-8 h-8 rounded flex items-center justify-center mr-3 ${task.status === 'In Progress' ? 'bg-blue-500/20 text-blue-400' : 'bg-[var(--muted)] text-[var(--muted-foreground)]'}`}>
+                          <div className={`w-8 h-8 rounded flex items-center justify-center mr-3 ${task.status === 'In Progress' ? 'bg-[var(--blue-bg)] text-[var(--blue)]' : 'bg-[var(--muted)] text-[var(--muted-foreground)]'}`}>
                             {task.status === 'In Progress' ? <Wrench size={14} /> : <Calendar size={14} />}
                           </div>
                           <div>
@@ -259,14 +259,14 @@ export default function MaintenancePage() {
                
                {logs.map((log, i) => (
                  <div key={log.id} className="relative z-10 flex items-start py-3 pl-10 pr-2 hover:bg-[var(--background)]/50 rounded transition-colors group cursor-pointer">
-                   <div className="absolute left-2.5 top-4 w-3 h-3 rounded-full bg-[var(--card)] border-2 border-slate-600 group-hover:border-blue-400 transition-colors"></div>
+                   <div className="absolute left-2.5 top-4 w-3 h-3 rounded-full bg-[var(--card)] border-2 border-[var(--cocoa)] group-hover:border-[var(--primary)] transition-colors"></div>
                    <div className="flex-1">
                      <div className="flex justify-between items-baseline mb-0.5">
                        <strong className="text-sm text-[var(--foreground)] font-medium">{log.action}</strong>
                        <span className="text-xs text-[var(--muted-foreground)]">{log.date}</span>
                      </div>
                      <div className="text-xs text-[var(--muted-foreground)]">
-                       <span className="text-blue-400">{log.asset}</span> by {log.crew}
+                       <span className="text-[var(--primary)]">{log.asset}</span> by {log.crew}
                      </div>
                    </div>
                  </div>
@@ -346,14 +346,14 @@ export default function MaintenancePage() {
                  { id: 'LOG-985', date: 'Sep 20, 2026', asset: 'CB-4092', action: 'Firmware update', crew: 'Team Beta', status: 'Completed' },
                ].map((log, i) => (
                  <div key={log.id} className="relative z-10 flex items-start py-3 pl-10 pr-2 hover:bg-[var(--background)]/50 rounded transition-colors group cursor-pointer">
-                   <div className="absolute left-2.5 top-4 w-3 h-3 rounded-full bg-[var(--card)] border-2 border-slate-600 group-hover:border-blue-400 transition-colors"></div>
+                   <div className="absolute left-2.5 top-4 w-3 h-3 rounded-full bg-[var(--card)] border-2 border-[var(--cocoa)] group-hover:border-[var(--primary)] transition-colors"></div>
                    <div className="flex-1">
                      <div className="flex justify-between items-baseline mb-0.5">
                        <strong className="text-sm text-[var(--foreground)] font-medium">{log.action}</strong>
                        <span className="text-xs text-[var(--muted-foreground)]">{log.date}</span>
                      </div>
                      <div className="text-xs text-[var(--muted-foreground)]">
-                       <span className="text-blue-400">{log.asset}</span> by {log.crew} <span className="ml-2 text-[var(--muted-foreground)]">[{log.id}]</span>
+                       <span className="text-[var(--primary)]">{log.asset}</span> by {log.crew} <span className="ml-2 text-[var(--muted-foreground)]">[{log.id}]</span>
                      </div>
                    </div>
                  </div>

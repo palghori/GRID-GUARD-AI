@@ -153,7 +153,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (!authChecked || !authUser) {
     return (
       <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] flex flex-col items-center justify-center gap-3 font-sans">
-        <div className="w-10 h-10 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center animate-pulse">
+        <div className="w-10 h-10 rounded-[var(--radius)] bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center animate-pulse">
           <Zap size={18} />
         </div>
         <p className="text-sm font-medium text-[var(--muted-foreground)]">Verifying encrypted operator session...</p>
@@ -206,7 +206,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 await logoutCurrentSession()
                 router.push('/login')
               }}
-              className="mt-3 w-full text-xs font-medium py-1.5 px-3 rounded-[var(--radius)] bg-[var(--cream)] border border-[var(--line)] text-[var(--brown)] hover:bg-[var(--sand)] transition-colors"
+              className="mt-3 w-full text-xs font-medium py-1.5 px-3 rounded-[var(--radius)] bg-[var(--walnut)] border border-[var(--border)] text-[var(--ivory)] hover:bg-[var(--mocha)] transition-colors"
             >
               Sign Out Session
             </button>

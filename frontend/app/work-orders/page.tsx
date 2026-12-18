@@ -218,7 +218,7 @@ export default function WorkOrders() {
 
       {selectedOrder && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[var(--card)] border border-[var(--border)] rounded-xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+          <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius)] max-w-lg w-full p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-[var(--primary)] font-semibold text-sm">
                 <Languages size={16} /> Vernacular Field-Crew Checklist
@@ -258,7 +258,7 @@ export default function WorkOrders() {
               ))}
             </div>
 
-            <pre className="whitespace-pre-wrap text-xs leading-relaxed bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 text-[var(--foreground)] font-sans">
+            <pre className="whitespace-pre-wrap text-xs leading-relaxed bg-[var(--background)] border border-[var(--border)] rounded-[var(--radius)] p-4 text-[var(--foreground)] font-sans">
               {buildFieldChecklist(selectedOrder, lang)}
             </pre>
 

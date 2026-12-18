@@ -48,10 +48,10 @@ export default function WeatherPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
             {weather.map((w) => {
               const getRiskImpact = () => {
-                if (w.severe_weather) return { percent: 80, color: 'text-red-500', label: 'Critical' }
-                if (w.wind_speed_kmh > 50) return { percent: 50, color: 'text-[var(--primary)]', label: 'High' }
-                if (w.rain_mm > 20) return { percent: 30, color: 'text-[var(--primary)]', label: 'Elevated' }
-                return { percent: 0, color: 'text-green-500', label: 'Normal' }
+                if (w.severe_weather) return { percent: 80, color: 'text-[var(--red)]', label: 'Critical' }
+                if (w.wind_speed_kmh > 50) return { percent: 50, color: 'text-[var(--amber)]', label: 'High' }
+                if (w.rain_mm > 20) return { percent: 30, color: 'text-[var(--amber)]', label: 'Elevated' }
+                return { percent: 0, color: 'text-[var(--green)]', label: 'Normal' }
               }
               const risk = getRiskImpact();
               return (

@@ -15,17 +15,17 @@ export default function GridTwin() {
   const [mobileNav, setMobileNav] = useState(false)
 
   return <>
-    <main className="main-area" style={{ position: 'relative', padding: 0, backgroundColor: '#070b10' }}>
-      <header className="topbar px-6" style={{ background: 'rgba(11, 17, 24, 0.8)', backdropFilter: 'blur(10px)', position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, borderBottom: '1px solid rgba(42, 52, 65, 0.5)' }}>
+    <main className="main-area" style={{ position: 'relative', padding: 0, backgroundColor: 'var(--espresso)' }}>
+      <header className="topbar px-6" style={{ background: 'var(--sidebar)', position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, borderBottom: '1px solid var(--border)' }}>
         <button className="icon-btn menu-btn" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Network size={20} /></button>
         <div className="top-status"><span><Network size={14} /> 3D Digital Twin</span></div>
       </header>
 
-      <div className="relative w-full h-full bg-[var(--card)] overflow-hidden">
+      <div className="relative w-full h-full bg-[var(--background)] overflow-hidden">
         <div className="w-full h-full overflow-auto">
           <div className="relative min-w-[1200px] min-h-[800px] w-full h-full flex items-center justify-center">
-            {/* Abstract 3D Grid Mock representation */}
-            <div className="absolute inset-0 z-0 opacity-20" style={{ backgroundImage: 'linear-gradient(#1e293b 1px, transparent 1px), linear-gradient(90deg, #1e293b 1px, transparent 1px)', backgroundSize: '50px 50px', transform: 'perspective(1000px) rotateX(60deg) scale(2.5)', transformOrigin: 'top center' }} />
+            {/* Perspective Substation Grid */}
+            <div className="absolute inset-0 z-0 opacity-25" style={{ backgroundImage: 'linear-gradient(var(--cocoa) 1px, transparent 1px), linear-gradient(90deg, var(--cocoa) 1px, transparent 1px)', backgroundSize: '50px 50px', transform: 'perspective(1000px) rotateX(60deg) scale(2.5)', transformOrigin: 'top center' }} />
             
             <svg className="absolute z-10 w-full h-full" viewBox="0 0 1100 600" preserveAspectRatio="xMidYMid slice" style={{ overflow: 'visible' }}>
           <defs>
@@ -86,7 +86,7 @@ export default function GridTwin() {
                   <g>
                     <polygon points="-15,0 0,8 15,0 0,-8" fill="#1e293b" />
                     <polygon points="-10,-3 0,2 10,-3 10,-24 0,-19 -10,-24" fill="#3b4b5a" />
-                    <polygon points="-10,-3 0,2 0,-19 -10,-24" fill="#273543" />
+                    <polygon points="-10,-3 0,2 0,-19 -10,-24" fill="var(--walnut)" />
                     <polygon points="-10,-24 0,-19 10,-24 0,-29" fill="#4d6174" />
                     {/* Cooling Fins */}
                     <line x1="-8" y1="-5" x2="-8" y2="-20" stroke="#1e293b" strokeWidth="1" />
@@ -154,8 +154,8 @@ export default function GridTwin() {
 
                 {/* Label Pill */}
                 <g transform="translate(25, 5)">
-                  <rect x="0" y="-12" width={String(label).length * 7 + 10} height="20" fill="var(--card)" fillOpacity="0.85" rx="10" stroke="var(--border)" strokeWidth="1" />
-                  <text x="7" y="2" fill="#1c1c1c" fontSize="10" className="font-semibold">{label as string}</text>
+                  <rect x="0" y="-12" width={String(label).length * 7 + 10} height="20" fill="var(--card)" fillOpacity="0.95" rx="4" stroke="var(--border)" strokeWidth="1" />
+                  <text x="7" y="2" fill="var(--foreground)" fontSize="10" className="font-semibold">{label as string}</text>
                 </g>
               </g>
             )

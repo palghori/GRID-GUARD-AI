@@ -39,24 +39,24 @@ export default function PilotRequestForm() {
   }
 
   return (
-    <section id="pilot" className="gg-wrap pb-20">
-      <div className="bg-[var(--sand)] border border-[var(--line)] rounded-[var(--radius)] p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+    <section id="pilot" className="gg-wrap py-20">
+      <div className="bg-[var(--ivory)] border border-[var(--sand)] rounded-[var(--radius)] p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         <div className="lg:col-span-6 space-y-3">
           <p className="t-label">30-day substation pilot</p>
-          <h2 className="t-h2 text-[var(--ink)]">Deploy on one feeder circle</h2>
-          <p className="t-body text-[var(--muted-foreground)] max-w-md">
+          <h2 className="t-h2 text-[var(--espresso)]">Deploy on one feeder circle</h2>
+          <p className="t-body text-[var(--mocha)] max-w-md">
             Validate thermal alerts and AT&amp;C loss flags on your own telemetry in under two weeks. On-premise or India VPC.
           </p>
         </div>
 
         <div className="lg:col-span-6">
           {submitted ? (
-            <div className="bg-[var(--cream)] border border-[var(--line)] rounded-[var(--radius)] p-7 text-center space-y-3">
-              <div className="w-10 h-10 rounded-[var(--radius)] bg-[var(--brown)] text-[var(--cream)] flex items-center justify-center mx-auto">
+            <div className="bg-[var(--cream)] border border-[var(--sand)] rounded-[var(--radius)] p-7 text-center space-y-3">
+              <div className="w-10 h-10 rounded-[var(--radius)] bg-[var(--bronze)] text-[var(--espresso)] flex items-center justify-center mx-auto">
                 <CheckCircle2 size={20} />
               </div>
-              <h3 className="t-h3 text-[var(--ink)]">Pilot request logged</h3>
-              <p className="t-small text-[var(--muted-foreground)]">
+              <h3 className="t-h3 text-[var(--espresso)]">Pilot request logged</h3>
+              <p className="t-small text-[var(--mocha)]">
                 Onboarding details for <strong>{orgName}</strong> ({dtCount}) sent to <strong>{email}</strong>.
               </p>
               <button
@@ -67,7 +67,7 @@ export default function PilotRequestForm() {
                   setEmail('')
                   setNotes('')
                 }}
-                className="text-xs font-semibold text-[var(--brown)] underline pt-1 cursor-pointer"
+                className="text-xs font-semibold text-[var(--walnut)] underline pt-1 cursor-pointer"
               >
                 Submit another request
               </button>
@@ -78,7 +78,7 @@ export default function PilotRequestForm() {
                 <select
                   value={utilityType}
                   onChange={(e) => setUtilityType(e.target.value)}
-                  className="w-full px-3.5 py-3 text-sm bg-[var(--cream)] border border-[var(--line)] rounded-[var(--radius)] text-[var(--ink)] focus:outline-none focus:border-[var(--brown)]"
+                  className="w-full px-3.5 py-3 text-sm bg-[var(--cream)] border border-[var(--sand)] rounded-[var(--radius)] text-[var(--espresso)] focus:outline-none focus:border-[var(--bronze)]"
                 >
                   <option>State DISCOM / Utility</option>
                   <option>Industrial Park / SEZ</option>
@@ -88,7 +88,7 @@ export default function PilotRequestForm() {
                 <select
                   value={dtCount}
                   onChange={(e) => setDtCount(e.target.value)}
-                  className="w-full px-3.5 py-3 text-sm bg-[var(--cream)] border border-[var(--line)] rounded-[var(--radius)] text-[var(--ink)] focus:outline-none focus:border-[var(--brown)]"
+                  className="w-full px-3.5 py-3 text-sm bg-[var(--cream)] border border-[var(--sand)] rounded-[var(--radius)] text-[var(--espresso)] focus:outline-none focus:border-[var(--bronze)]"
                 >
                   <option>50 – 100 DTs</option>
                   <option>100 – 500 DTs</option>
@@ -104,7 +104,7 @@ export default function PilotRequestForm() {
                   placeholder="Utility or company name"
                   value={orgName}
                   onChange={(e) => setOrgName(e.target.value)}
-                  className="w-full px-3.5 py-3 text-sm bg-[var(--cream)] border border-[var(--line)] rounded-[var(--radius)] text-[var(--ink)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--brown)]"
+                  className="w-full px-3.5 py-3 text-sm bg-[var(--cream)] border border-[var(--sand)] rounded-[var(--radius)] text-[var(--espresso)] placeholder:text-[var(--cocoa)] focus:outline-none focus:border-[var(--bronze)]"
                 />
                 <input
                   type="email"
@@ -112,7 +112,7 @@ export default function PilotRequestForm() {
                   placeholder="Official email (e.g. ops@discom.in)"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3.5 py-3 text-sm bg-[var(--cream)] border border-[var(--line)] rounded-[var(--radius)] text-[var(--ink)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--brown)]"
+                  className="w-full px-3.5 py-3 text-sm bg-[var(--cream)] border border-[var(--sand)] rounded-[var(--radius)] text-[var(--espresso)] placeholder:text-[var(--cocoa)] focus:outline-none focus:border-[var(--bronze)]"
                 />
               </div>
 
@@ -121,7 +121,7 @@ export default function PilotRequestForm() {
                 placeholder="Share feeder voltage (11kV/33kV) or SCADA/DTU protocol..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-[var(--cream)] border border-[var(--line)] rounded-[var(--radius)] text-[var(--ink)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--brown)] resize-none"
+                className="w-full px-3.5 py-2.5 text-sm bg-[var(--cream)] border border-[var(--sand)] rounded-[var(--radius)] text-[var(--espresso)] placeholder:text-[var(--cocoa)] focus:outline-none focus:border-[var(--bronze)] resize-none"
               />
 
               {error && <p className="text-xs text-[var(--red)]">{error}</p>}

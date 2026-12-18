@@ -98,13 +98,13 @@ export default function NotificationsPage() {
                 const isRead = readIds.has(notif.alert_id)
                 return (
                   <div key={notif.alert_id || Math.random()} className={`p-4 bg-[var(--background)] rounded border border-[var(--border)] flex gap-4 transition-all ${isRead ? 'opacity-60' : ''}`}>
-                    <div className={`mt-1 p-2 rounded shrink-0 ${notif.severity === 'CRITICAL' ? 'bg-red-950 text-red-500' : 'bg-amber-950 text-[var(--primary)]'}`}>
+                    <div className={`mt-1 p-2 rounded shrink-0 ${notif.severity === 'CRITICAL' ? 'bg-[var(--red-bg)] text-[var(--red)]' : 'bg-[var(--amber-bg)] text-[var(--amber)]'}`}>
                       <Bell size={20} />
                     </div>
                     <div className="flex-1">
                       <h3 className="text-sm font-bold flex items-center gap-2">
                         {notif.message}
-                        {!isRead && <span className="w-2 h-2 rounded-full bg-blue-500 inline-block"></span>}
+                        {!isRead && <span className="w-2 h-2 rounded-full bg-[var(--primary)] inline-block"></span>}
                       </h3>
                       <div className="text-xs text-[var(--muted-foreground)] mt-1">
                         {new Date(notif.timestamp).toLocaleString()}

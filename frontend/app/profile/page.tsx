@@ -191,7 +191,7 @@ export default function ProfilePage() {
                     ) : (
                       <div className="space-y-2 mt-2">
                         {sessions.map((s) => (
-                          <div key={s.session_id} className="text-xs bg-[var(--background)] border border-[var(--border)] rounded-xl p-2.5 flex items-center justify-between gap-3">
+                          <div key={s.session_id} className="text-xs bg-[var(--background)] border border-[var(--border)] rounded-[var(--radius)] p-2.5 flex items-center justify-between gap-3">
                             <div>
                               <strong className="text-[var(--foreground)]">{s.email || s.user_id}</strong> ({s.role})
                               {s.session_id === currentSid && <span className="ml-2 text-[var(--green)] font-mono">[CURRENT]</span>}

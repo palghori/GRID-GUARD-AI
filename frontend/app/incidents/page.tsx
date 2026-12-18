@@ -49,7 +49,7 @@ export default function IncidentsPage() {
           <div className="mt-4 space-y-4">
             {incidents.map((inc) => (
               <div key={inc.incident_id} className="p-4 bg-[var(--background)] rounded border border-[var(--border)] flex gap-4">
-                <div className={`mt-1 p-2 rounded shrink-0 ${inc.incident_type === 'OUTAGE' ? 'bg-red-950 text-red-500' : 'bg-amber-950 text-[var(--primary)]'}`}>
+                <div className={`mt-1 p-2 rounded shrink-0 ${inc.incident_type === 'OUTAGE' ? 'bg-[var(--red-bg)] text-[var(--red)]' : 'bg-[var(--amber-bg)] text-[var(--amber)]'}`}>
                   <AlertTriangle size={20} />
                 </div>
                 <div className="flex-1">
@@ -60,7 +60,7 @@ export default function IncidentsPage() {
                         <Calendar size={12} /> {new Date(inc.timestamp).toLocaleString()}
                       </div>
                     </div>
-                    <span className={`text-xs font-bold px-2 py-1 rounded border ${inc.severity === 'CRITICAL' ? 'border-red-900 text-red-500 bg-red-950/30' : 'border-amber-900 text-[var(--primary)] bg-amber-950/30'}`}>
+                    <span className={`text-xs font-bold px-2 py-1 rounded border ${inc.severity === 'CRITICAL' ? 'border-[var(--red-border)] text-[var(--red)] bg-[var(--red-bg)]' : 'border-[var(--amber-border)] text-[var(--amber)] bg-[var(--amber-bg)]'}`}>
                       {inc.severity}
                     </span>
                   </div>

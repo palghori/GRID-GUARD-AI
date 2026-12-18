@@ -170,7 +170,7 @@ export default function IndiaIntelligencePage() {
 
         {/* Hardware Telemetry Stream Strip */}
         {streamStatus && (
-          <div className="bg-[var(--card)] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-[var(--border)]">
+          <div className="bg-[var(--card)] rounded-[var(--radius)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-[var(--border)]">
             <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
               <span className="inline-flex items-center gap-1.5 text-[var(--green)]">
                 <span
@@ -230,7 +230,7 @@ export default function IndiaIntelligencePage() {
         </div>
 
         {error && (
-          <div className="p-4 rounded-xl bg-[var(--red-bg)] border border-[var(--red-border)] text-[var(--red-text)] text-sm">
+          <div className="p-4 rounded-[var(--radius)] bg-[var(--red-bg)] border border-[var(--red-border)] text-[var(--red-text)] text-sm">
             {error} — Ensure the backend API is running on port 4000.
           </div>
         )}
@@ -239,23 +239,23 @@ export default function IndiaIntelligencePage() {
         {activeTab === 'atc' && atcData && (
           <div className="space-y-6">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5">
+              <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius)] p-5">
                 <div className="text-xs font-mono text-[var(--muted-foreground)]">ASSETS ANALYZED</div>
                 <div className="text-2xl font-bold text-[var(--foreground)] mt-1">{atcData.summary.total_analyzed}</div>
               </div>
-              <div className="bg-[var(--red-bg)] border border-[var(--red-border)] rounded-xl p-5">
+              <div className="bg-[var(--red-bg)] border border-[var(--red-border)] rounded-[var(--radius)] p-5">
                 <div className="text-xs font-mono text-[var(--red-text)]">SUSPECTED HOOKING / THEFT</div>
                 <div className="text-2xl font-bold text-[var(--red-text)] mt-1">{atcData.summary.suspected_theft_count}</div>
               </div>
-              <div className="bg-[var(--amber-bg)] border border-[var(--amber-border)] rounded-xl p-5">
+              <div className="bg-[var(--amber-bg)] border border-[var(--amber-border)] rounded-[var(--radius)] p-5">
                 <div className="text-xs font-mono text-[var(--amber-text)]">TECHNICAL OVERLOADS</div>
                 <div className="text-2xl font-bold text-[var(--amber-text)] mt-1">{atcData.summary.technical_overload_count}</div>
               </div>
-              <div className="bg-[var(--primary)] text-[var(--primary-foreground)] rounded-xl p-5">
-                <div className="text-xs font-mono text-[#e7dad6] flex items-center gap-1">
+              <div className="bg-[var(--card-raised)] border border-[var(--border)] text-[var(--ivory)] rounded-[var(--radius)] p-5">
+                <div className="text-xs font-mono text-[var(--sand)] flex items-center gap-1">
                   <IndianRupee size={12} /> EST. MONTHLY LEAKAGE
                 </div>
-                <div className="text-2xl font-bold text-white mt-1">
+                <div className="text-2xl font-bold text-[var(--ivory)] mt-1">
                   ₹{atcData.summary.est_monthly_leakage_lakhs} L
                 </div>
               </div>
@@ -296,7 +296,7 @@ export default function IndiaIntelligencePage() {
                 return (
                   <div
                     key={item.asset_id}
-                    className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius)] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                   >
                     <div className="space-y-1.5 max-w-2xl">
                       <div className="flex flex-wrap items-center gap-2.5">
@@ -336,19 +336,19 @@ export default function IndiaIntelligencePage() {
         {activeTab === 'surgical' && surgicalData && (
           <div className="space-y-6">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5">
+              <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius)] p-5">
                 <div className="text-xs font-mono text-[var(--amber-text)] flex items-center gap-1">
                   <Flame size={12} /> STRESSED ASSETS
                 </div>
                 <div className="text-2xl font-bold text-[var(--foreground)] mt-1">{surgicalData.summary.stressed_assets}</div>
               </div>
-              <div className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5">
+              <div className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius)] p-5">
                 <div className="text-xs font-mono text-[var(--muted-foreground)]">AVG PHASE UNBALANCE</div>
                 <div className="text-2xl font-bold text-[var(--primary)] mt-1">
                   {surgicalData.summary.avg_phase_unbalance_pct}%
                 </div>
               </div>
-              <div className="bg-[var(--green-bg)] border border-[var(--green-border)] rounded-xl p-5">
+              <div className="bg-[var(--green-bg)] border border-[var(--green-border)] rounded-[var(--radius)] p-5">
                 <div className="text-xs font-mono text-[var(--green-text)] flex items-center gap-1">
                   <Users size={12} /> KEPT ONLINE
                 </div>
@@ -356,11 +356,11 @@ export default function IndiaIntelligencePage() {
                   {surgicalData.summary.customers_protected_from_blackout.toLocaleString('en-IN')}
                 </div>
               </div>
-              <div className="bg-[var(--primary)] text-[var(--primary-foreground)] rounded-xl p-5">
-                <div className="text-xs font-mono text-[#e7dad6] flex items-center gap-1">
+              <div className="bg-[var(--card-raised)] border border-[var(--border)] text-[var(--ivory)] rounded-[var(--radius)] p-5">
+                <div className="text-xs font-mono text-[var(--sand)] flex items-center gap-1">
                   <Clock size={12} /> THERMAL MARGIN GAINED
                 </div>
-                <div className="text-2xl font-bold text-white mt-1">
+                <div className="text-2xl font-bold text-[var(--ivory)] mt-1">
                   +{surgicalData.summary.total_hours_to_failure_gained} hrs
                 </div>
               </div>
@@ -379,7 +379,7 @@ export default function IndiaIntelligencePage() {
                 return (
                   <div
                     key={rec.asset_id}
-                    className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 flex flex-col justify-between gap-5"
+                    className="bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius)] p-6 flex flex-col justify-between gap-5"
                   >
                     <div className="space-y-4">
                       <div className="flex items-start justify-between gap-3">
@@ -395,21 +395,36 @@ export default function IndiaIntelligencePage() {
                       </div>
 
                       {/* R / Y / B Phase Load Bars */}
-                      <div className="grid grid-cols-3 gap-3 bg-[var(--background)] p-3.5 rounded-xl border border-[var(--border)]">
+                      <div className="grid grid-cols-3 gap-3 bg-[var(--background)] p-3.5 rounded-[var(--radius)] border border-[var(--border)]">
                         {(['r', 'y', 'b'] as const).map((phase) => {
                           const val = rec.phases[phase]
-                          const barColor =
-                            val >= 100 ? 'bg-[#9f1239]' : val >= 85 ? 'bg-[#b45309]' : 'bg-[#15803d]'
+                          const phaseColor =
+                            phase === 'r' ? 'var(--phase-r)' : phase === 'y' ? 'var(--phase-y)' : 'var(--phase-b)'
+                          const valTone =
+                            val >= 100
+                              ? 'text-[var(--red)]'
+                              : val >= 85
+                              ? 'text-[var(--amber)]'
+                              : 'text-[var(--foreground)]'
                           return (
                             <div key={phase}>
                               <div className="flex justify-between text-xs font-mono mb-1">
-                                <span className="text-[var(--muted-foreground)] uppercase">Phase {phase}</span>
-                                <span className="text-[var(--foreground)] font-semibold">{val}%</span>
+                                <span className="text-[var(--muted-foreground)] uppercase flex items-center gap-1.5">
+                                  <span
+                                    className="inline-block w-2 h-2 rounded-full"
+                                    style={{ backgroundColor: phaseColor }}
+                                  />
+                                  Phase {phase}
+                                </span>
+                                <span className={`${valTone} font-semibold`}>{val}%</span>
                               </div>
                               <div className="h-2 bg-[var(--border)] rounded-full overflow-hidden">
                                 <div
-                                  className={`h-full ${barColor}`}
-                                  style={{ width: `${Math.min(100, val)}%` }}
+                                  className="h-full transition-all"
+                                  style={{
+                                    width: `${Math.min(100, val)}%`,
+                                    backgroundColor: phaseColor,
+                                  }}
                                 />
                               </div>
                             </div>
