@@ -251,11 +251,11 @@ export default function IndiaIntelligencePage() {
                 <div className="text-xs font-mono text-[var(--amber-text)]">TECHNICAL OVERLOADS</div>
                 <div className="text-2xl font-bold text-[var(--amber-text)] mt-1">{atcData.summary.technical_overload_count}</div>
               </div>
-              <div className="bg-[var(--card-raised)] border border-[var(--border)] text-[var(--ivory)] rounded-[var(--radius)] p-5">
-                <div className="text-xs font-mono text-[var(--sand)] flex items-center gap-1">
+              <div className="bg-[#3B2114] border border-[#523222] text-[#FCF9F4] rounded-[var(--radius)] p-5 shadow-xs">
+                <div className="text-xs font-mono text-[#D2BFA5] flex items-center gap-1">
                   <IndianRupee size={12} /> EST. MONTHLY LEAKAGE
                 </div>
-                <div className="text-2xl font-bold text-[var(--ivory)] mt-1">
+                <div className="text-2xl font-bold text-[#FCF9F4] mt-1">
                   ₹{atcData.summary.est_monthly_leakage_lakhs} L
                 </div>
               </div>
@@ -356,11 +356,11 @@ export default function IndiaIntelligencePage() {
                   {surgicalData.summary.customers_protected_from_blackout.toLocaleString('en-IN')}
                 </div>
               </div>
-              <div className="bg-[var(--card-raised)] border border-[var(--border)] text-[var(--ivory)] rounded-[var(--radius)] p-5">
-                <div className="text-xs font-mono text-[var(--sand)] flex items-center gap-1">
+              <div className="bg-[#3B2114] border border-[#523222] text-[#FCF9F4] rounded-[var(--radius)] p-5 shadow-xs">
+                <div className="text-xs font-mono text-[#D2BFA5] flex items-center gap-1">
                   <Clock size={12} /> THERMAL MARGIN GAINED
                 </div>
-                <div className="text-2xl font-bold text-[var(--ivory)] mt-1">
+                <div className="text-2xl font-bold text-[#FCF9F4] mt-1">
                   +{surgicalData.summary.total_hours_to_failure_gained} hrs
                 </div>
               </div>

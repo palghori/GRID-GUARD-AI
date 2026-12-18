@@ -6,47 +6,65 @@ import { usePathname, useRouter } from 'next/navigation'
 import { API_BASE } from '../../lib/api'
 import {
   fetchCurrentSession,
-  getCachedUser,
   logoutCurrentSession,
   registerTabLifecycle,
   subscribeToSessionSync,
   SessionUser,
 } from '../../lib/authClient'
 import {
-  Activity, AlertTriangle, BarChart3, Bot, Box, ChevronDown, CloudRain, 
-  Database, Gauge, Layers3, Network, Radar, Settings, SlidersHorizontal, Users, Wrench, X, Zap
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Bot,
+  Box,
+  ChevronDown,
+  CloudRain,
+  Database,
+  Gauge,
+  Layers3,
+  LogOut,
+  Network,
+  Radar,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  Users,
+  Wrench,
+  X,
+  Zap,
 } from 'lucide-react'
 
 const nav = [
-  ['Command Center', Gauge, '/dashboard'], 
+  ['Command Center', Gauge, '/dashboard'],
   ['India Grid AI', Radar, '/india-intelligence'],
-  ['Assets', Box, '/assets'], 
-  ['Grid', Network, '/grid'], 
+  ['Assets', Box, '/assets'],
+  ['Grid', Network, '/grid'],
   ['Risk Analytics', BarChart3, '/risk-analytics'],
-  ['Condition Monitoring', Activity, '/condition-monitoring'], 
-  ['Incidents', AlertTriangle, '/incidents'], 
+  ['Condition Monitoring', Activity, '/condition-monitoring'],
+  ['Incidents', AlertTriangle, '/incidents'],
   ['Weather', CloudRain, '/weather'],
-  ['Maintenance', Wrench, '/maintenance'], 
-  ['Work Orders', Layers3, '/work-orders'], 
-  ['Crews', Users, '/crews'], 
+  ['Maintenance', Wrench, '/maintenance'],
+  ['Work Orders', Layers3, '/work-orders'],
+  ['Crews', Users, '/crews'],
   ['Reports', BarChart3, '/reports'],
-  ['Integrations', Database, '/integrations'], 
-  ['Simulation', SlidersHorizontal, '/simulation'], 
-  ['AI Copilot', Bot, '/copilot'], 
+  ['Integrations', Database, '/integrations'],
+  ['Simulation', SlidersHorizontal, '/simulation'],
+  ['AI Copilot', Bot, '/copilot'],
   ['Settings', Settings, '/settings'],
 ] as const
 
 export const AppShellContext = createContext<{
-  setMobileNav: (v: boolean) => void;
-  unreadCount: number;
-}>({ 
+  setMobileNav: (v: boolean) => void
+  unreadCount: number
+}>({
   setMobileNav: () => {},
-  unreadCount: 0
+  unreadCount: 0,
 })
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileNav, setMobileNav] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [navSearch, setNavSearch] = useState('')
   const [authUser, setAuthUser] = useState<SessionUser | null>(null)
   const [authChecked, setAuthChecked] = useState(false)
   const pathname = usePathname()
@@ -98,7 +116,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [pathname, router, isPublicRoute])
 
-  // Sync notification count only when authenticated
   useEffect(() => {
     if (isPublicRoute || !authUser) return
 
@@ -106,13 +123,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       try {
         const savedDeleted = JSON.parse(localStorage.getItem('gridguard_deleted_notifs') || '[]')
         const savedRead = JSON.parse(localStorage.getItem('gridguard_read_notifs') || '[]')
-        
-        const res = await fetch(`${API_BASE}/api/alerts`, { credentials: 'include' }).then(r => r.json())
+
+        const res = await fetch(`${API_BASE}/api/alerts`, { credentials: 'include' }).then((r) => r.json())
         const allAlerts = res.data || []
-        
+
         const activeAlerts = allAlerts.filter((n: any) => !savedDeleted.includes(n.alert_id))
         const unread = activeAlerts.filter((n: any) => !savedRead.includes(n.alert_id))
-        
+
         setUnreadCount(unread.length)
       } catch (err) {
         console.error('Failed to load notifications count', err)
@@ -120,18 +137,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     }
 
     fetchNotifications()
-    
+
     const handleStorage = () => fetchNotifications()
     window.addEventListener('storage', handleStorage)
     window.addEventListener('gridguard_notifs_changed', handleStorage)
-    
+
     return () => {
       window.removeEventListener('storage', handleStorage)
       window.removeEventListener('gridguard_notifs_changed', handleStorage)
     }
   }, [isPublicRoute, authUser])
 
-  // Determine active nav item from pathname (rough match)
   const getActiveLabel = () => {
     if (pathname === '/dashboard') return 'Command Center'
     if (pathname.startsWith('/india-intelligence')) return 'India Grid AI'
@@ -141,10 +157,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     if (pathname.startsWith('/crews')) return 'Crews'
     if (pathname.startsWith('/incidents')) return 'Incidents'
     if (pathname.startsWith('/weather')) return 'Weather'
-    const found = nav.find(n => n[2] === pathname)
+    const found = nav.find((n) => n[2] === pathname)
     return found ? found[0] : ''
   }
   const activeLabel = getActiveLabel()
+
+  const filteredNav = nav.filter(([label]) =>
+    label.toLowerCase().includes(navSearch.trim().toLowerCase())
+  )
 
   if (isPublicRoute) {
     return <>{children}</>
@@ -153,7 +173,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (!authChecked || !authUser) {
     return (
       <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] flex flex-col items-center justify-center gap-3 font-sans">
-        <div className="w-10 h-10 rounded-[var(--radius)] bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center animate-pulse">
+        <div className="w-10 h-10 rounded-[12px] bg-[var(--primary)] text-white flex items-center justify-center animate-pulse">
           <Zap size={18} />
         </div>
         <p className="text-sm font-medium text-[var(--muted-foreground)]">Verifying encrypted operator session...</p>
@@ -166,21 +186,48 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <aside className={`sidebar ${mobileNav ? 'mobile-open' : ''}`}>
         <div className="brand">
           <Link href="/" className="brand-link">
-            <div className="brand-mark"><Zap size={18} /></div>
-            <div><strong>GRIDGUARD</strong><span>OPERATIONS PLATFORM</span></div>
+            <div className="brand-mark">
+              <Zap size={17} />
+            </div>
+            <div>
+              <strong>GridGuard</strong>
+              <span>OPERATIONS CONSOLE</span>
+            </div>
           </Link>
+          <button
+            type="button"
+            className="mobile-close icon-btn"
+            aria-label="Close navigation"
+            onClick={() => setMobileNav(false)}
+          >
+            <X size={18} />
+          </button>
         </div>
-        
-        <div className="environment">
-          <span className="pulse-dot" /> LIVE ENVIRONMENT <span className="demo-label">CONNECTED</span>
+
+        {/* Image 2 inspired sidebar quick search */}
+        <div className="px-3.5 pt-3.5 pb-1.5">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-[#F6F4EF] border border-[#EAE4DA] text-[#756B63] text-xs">
+            <Search size={13} className="shrink-0" />
+            <input
+              type="text"
+              value={navSearch}
+              onChange={(e) => setNavSearch(e.target.value)}
+              placeholder="Search navigation"
+              aria-label="Search navigation"
+              className="w-full bg-transparent outline-none text-[#1E1916] placeholder:text-[#8E837A] text-xs"
+            />
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border border-[#E5DED4] text-[#8E837A]">
+              ⌘K
+            </span>
+          </div>
         </div>
-        
+
         <nav aria-label="Primary navigation">
-          {nav.map(([label, Icon, href]) => (
-            <Link 
-              href={href as string} 
-              key={label as string} 
-              className={`nav-item ${activeLabel === label ? 'active' : ''}`} 
+          {filteredNav.map(([label, Icon, href]) => (
+            <Link
+              href={href as string}
+              key={label as string}
+              className={`nav-item ${activeLabel === label ? 'active' : ''}`}
               onClick={() => setMobileNav(false)}
             >
               <Icon size={16} />
@@ -189,8 +236,28 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
-        
-        <div className="sidebar-foot">
+
+        <div className="sidebar-foot space-y-3">
+          {/* Image 2 warm copper highlight card for India Grid AI */}
+          <div
+            className="rounded-[14px] p-3.5 text-white shadow-sm"
+            style={{
+              background: 'linear-gradient(135deg, #EB763A 0%, #D1531E 60%, #9E3410 100%)',
+            }}
+          >
+            <div className="text-xs font-bold tracking-tight">India Grid AI Live</div>
+            <p className="text-[11px] leading-snug text-white/90 mt-1">
+              AT&amp;C theft forensics &amp; R/Y/B surgical load balancing active.
+            </p>
+            <Link
+              href="/india-intelligence"
+              onClick={() => setMobileNav(false)}
+              className="mt-2.5 block w-full text-center rounded-lg bg-white text-[#3B2114] text-[11.5px] font-semibold py-1.5 no-underline hover:bg-[#FAF5EE] transition-colors"
+            >
+              Open Intelligence
+            </Link>
+          </div>
+
           <Link href={authUser ? '/profile' : '/login'} className="operator-mini">
             <div className="avatar">{authUser ? authUser.name.slice(0, 2).toUpperCase() : 'PG'}</div>
             <div>
@@ -199,6 +266,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <ChevronDown size={14} />
           </Link>
+
           {authUser && (
             <button
               type="button"
@@ -206,14 +274,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 await logoutCurrentSession()
                 router.push('/login')
               }}
-              className="mt-3 w-full text-xs font-medium py-1.5 px-3 rounded-[var(--radius)] bg-[var(--walnut)] border border-[var(--border)] text-[var(--ivory)] hover:bg-[var(--mocha)] transition-colors"
+              className="w-full flex items-center justify-center gap-1.5 text-xs font-medium py-2 px-3 rounded-[10px] bg-[#F6F4EF] border border-[#E5DED4] text-[#3B2114] hover:bg-[#EFE7DC] transition-colors"
             >
-              Sign Out Session
+              <LogOut size={12} /> Sign Out Session
             </button>
           )}
-          <div className="build">
-            GridGuard Operations<br /><span>v1.0.0 · India Grid Region</span>
-          </div>
         </div>
       </aside>
 

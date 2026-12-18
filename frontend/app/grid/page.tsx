@@ -15,7 +15,7 @@ export default function GridTwin() {
   const [mobileNav, setMobileNav] = useState(false)
 
   return <>
-    <main className="main-area" style={{ position: 'relative', padding: 0, backgroundColor: 'var(--espresso)' }}>
+    <main className="main-area" style={{ position: 'relative', padding: 0, backgroundColor: 'var(--background)' }}>
       <header className="topbar px-6" style={{ background: 'var(--sidebar)', position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, borderBottom: '1px solid var(--border)' }}>
         <button className="icon-btn menu-btn" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Network size={20} /></button>
         <div className="top-status"><span><Network size={14} /> 3D Digital Twin</span></div>
@@ -25,7 +25,7 @@ export default function GridTwin() {
         <div className="w-full h-full overflow-auto">
           <div className="relative min-w-[1200px] min-h-[800px] w-full h-full flex items-center justify-center">
             {/* Perspective Substation Grid */}
-            <div className="absolute inset-0 z-0 opacity-25" style={{ backgroundImage: 'linear-gradient(var(--cocoa) 1px, transparent 1px), linear-gradient(90deg, var(--cocoa) 1px, transparent 1px)', backgroundSize: '50px 50px', transform: 'perspective(1000px) rotateX(60deg) scale(2.5)', transformOrigin: 'top center' }} />
+            <div className="absolute inset-0 z-0 opacity-35" style={{ backgroundImage: 'linear-gradient(#DFD5C7 1px, transparent 1px), linear-gradient(90deg, #DFD5C7 1px, transparent 1px)', backgroundSize: '50px 50px', transform: 'perspective(1000px) rotateX(60deg) scale(2.5)', transformOrigin: 'top center' }} />
             
             <svg className="absolute z-10 w-full h-full" viewBox="0 0 1100 600" preserveAspectRatio="xMidYMid slice" style={{ overflow: 'visible' }}>
           <defs>
@@ -44,8 +44,8 @@ export default function GridTwin() {
           </defs>
 
           {/* Lines */}
-          <path d="M200 400 L400 300 L600 350 L800 200 L900 450 M400 300 L450 150 L600 350 M600 350 L700 500 L900 450" fill="none" stroke="var(--border)" strokeWidth="3" />
-          <path d="M450 150 L800 200" fill="none" stroke="var(--border)" strokeWidth="2" strokeDasharray="5 5" />
+          <path d="M200 400 L400 300 L600 350 L800 200 L900 450 M400 300 L450 150 L600 350 M600 350 L700 500 L900 450" fill="none" stroke="#C7B9A6" strokeWidth="3" />
+          <path d="M450 150 L800 200" fill="none" stroke="#947D6D" strokeWidth="2" strokeDasharray="5 5" />
 
           {/* Nodes */}
           {[

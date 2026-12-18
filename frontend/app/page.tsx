@@ -2,28 +2,113 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Lock } from 'lucide-react'
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  Bell,
+  Check,
+  CheckCircle2,
+  Clock,
+  Cpu,
+  Database,
+  Globe,
+  Layers,
+  Lock,
+  Radio,
+  Shield,
+  ShieldCheck,
+  Thermometer,
+  User,
+  Zap,
+} from 'lucide-react'
 import RoiCalculator from './components/RoiCalculator'
 import PilotRequestForm from './components/PilotRequestForm'
 import { fetchCurrentSession, logoutCurrentSession, subscribeToSessionSync, SessionUser } from '../lib/authClient'
 
-const heroShowcase = [
+const previewTabs = [
   {
-    src: '/images/hero-substation.jpg',
-    tag: '11kV / 33kV Substation',
-    caption: '11kV / 33kV distribution substation telemetry & AT&C feeder forensics',
+    id: 'overview',
+    label: 'Overview',
+    image: '/images/hero-substation.jpg',
+    badge: '11kV / 33kV Grid',
+    healthPct: 92,
+    healthLabel: 'Healthy',
+    thermalTemp: '82°C',
+    thermalAsset: 'DT-1024 · Feeder North',
+    atcScore: '98%',
+    atcStatus: 'Suspicious Activity',
+    phases: { r: 34, y: 33, b: 33 },
+    href: '/dashboard',
   },
   {
-    src: '/images/hero-transformer.jpg',
-    tag: 'Thermal & DGA AI',
-    caption: '48–72h early warning on winding hotspots & dissolved gas degradation',
+    id: 'intelligence',
+    label: 'Intelligence',
+    image: '/images/hero-transformer.jpg',
+    badge: 'AT&C & DGA AI',
+    healthPct: 86,
+    healthLabel: 'Monitored',
+    thermalTemp: '87°C',
+    thermalAsset: 'DT-2048 · Zone East',
+    atcScore: '94%',
+    atcStatus: 'Meter Bypass Flag',
+    phases: { r: 41, y: 31, b: 28 },
+    href: '/india-intelligence',
   },
   {
-    src: '/images/hero-solar.jpg',
-    tag: 'Microgrids & EV Hubs',
-    caption: 'Surgical R/Y/B phase balancing during 45°C+ summer peak loads',
+    id: 'analytics',
+    label: 'Analytics',
+    image: '/images/hero-solar.jpg',
+    badge: 'Solar & BESS Feed',
+    healthPct: 95,
+    healthLabel: 'Balanced',
+    thermalTemp: '74°C',
+    thermalAsset: 'DT-3109 · Park Microgrid',
+    atcScore: '12%',
+    atcStatus: 'Normal Technical Loss',
+    phases: { r: 33, y: 34, b: 33 },
+    href: '/assets',
   },
-]
+  {
+    id: 'reports',
+    label: 'Reports',
+    image: '/images/hero-substation.jpg',
+    badge: 'CERC / SERC RCA',
+    healthPct: 91,
+    healthLabel: 'Compliant',
+    thermalTemp: '79°C',
+    thermalAsset: 'Circle Summary · Today',
+    atcScore: '89%',
+    atcStatus: 'Audit Ready',
+    phases: { r: 35, y: 33, b: 32 },
+    href: '/reports',
+  },
+] as const
+
+const summaryMetrics = [
+  { value: '48–72h', label: 'Early warning window', Icon: Clock },
+  { value: '250 DTs', label: 'Illustrative circle model', Icon: Layers },
+  { value: 'AT&C', label: 'Theft vs. technical overload', Icon: Shield },
+  { value: 'EN / HI / GU', label: 'Vernacular field dispatch', Icon: Globe },
+] as const
+
+const approachSteps = [
+  {
+    step: '01. INGEST',
+    description: 'Modbus-TCP, MQTT, SCADA CSV',
+    Icon: Database,
+  },
+  {
+    step: '02. TRIANGULATE',
+    description: 'Thermal, DGA & AT&C AI',
+    Icon: Cpu,
+  },
+  {
+    step: '03. DISPATCH',
+    description: 'R/Y/B phase advisor, multilingual crew checklists, and RCA reports',
+    Icon: Radio,
+  },
+] as const
 
 const capabilityRows = [
   {
@@ -68,27 +153,7 @@ const capabilityRows = [
     tag: 'Field sync',
     href: '/work-orders',
   },
-]
-
-const workflowSteps = [
-  {
-    kicker: '01 · Telemetry Ingestion',
-    title: 'Ingest from DTUs, meters or SCADA',
-    description: 'Connect over Modbus-TCP, MQTT, or CSV batch upload in days without replacing legacy RTUs.',
-  },
-  {
-    kicker: '02 · Risk Triangulation',
-    title: 'Thermal stress vs. commercial leakage',
-    description:
-      'Winding hotspot trajectories, power factor, and midnight load ratios pinpoint fault vs. theft in ₹ Lakhs.',
-  },
-  {
-    kicker: '03 · Surgical Execution',
-    title: 'Dispatch phase balancing & checklists',
-    description:
-      'Operators approve targeted phase shifts and dispatch vernacular instructions directly to field crews.',
-  },
-]
+] as const
 
 const faqItems = [
   {
@@ -116,10 +181,10 @@ const faqItems = [
     answer:
       'Yes. Every incident compiles pre-fault telemetry, weather data, and crew dispatch timelines into a downloadable PDF Root Cause Analysis report.',
   },
-]
+] as const
 
 export default function LandingPage() {
-  const [slideIdx, setSlideIdx] = useState(0)
+  const [activeTabIdx, setActiveTabIdx] = useState(0)
   const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [authUser, setAuthUser] = useState<SessionUser | null>(null)
 
@@ -128,146 +193,416 @@ export default function LandingPage() {
     return subscribeToSessionSync((ev) => setAuthUser(ev.type === 'SIGNED_IN' ? ev.user : null))
   }, [])
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setSlideIdx((prev) => (prev + 1) % heroShowcase.length)
-    }, 5200)
-    return () => clearInterval(timer)
-  }, [])
-
+  const activePreview = previewTabs[activeTabIdx]
   const controlHref = (target: string) =>
     authUser ? target : `/login?next=${encodeURIComponent(target)}`
 
+  const arcRadius = 38
+  const halfCircumference = Math.PI * arcRadius
+  const dashOffset = halfCircumference * (1 - activePreview.healthPct / 100)
+
   return (
-    <div className="gg gg-public min-h-screen overflow-x-hidden selection:bg-[var(--bronze)] selection:text-[var(--espresso)]">
-      {/* Top Architectural Navigation */}
-      <header className="gg-wrap">
-        <div className="gg-nav">
-          <Link href="/" className="gg-logo no-underline flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-[var(--radius)] bg-[var(--walnut)] text-[var(--ivory)] text-xs font-bold grid place-items-center">
-              G
-            </span>
-            <span>GridGuard</span>
-          </Link>
+    <div className="gg gg-public min-h-screen overflow-x-hidden bg-[#FAF5EE] text-[#3B2114] selection:bg-[#DC6A2F] selection:text-white">
+      {/* Warm Atmospheric Hero Zone */}
+      <div
+        className="relative"
+        style={{
+          background:
+            'radial-gradient(ellipse 80% 55% at 70% 10%, rgba(239, 223, 204, 0.72), transparent 70%), linear-gradient(180deg, #FBF7F1 0%, #F4EAE0 65%, #EFE2D3 100%)',
+        }}
+      >
+        {/* Top Floating Pill Navigation */}
+        <header className="gg-wrap pt-5 pb-2 relative z-20">
+          <div className="gg-nav">
+            <div className="flex items-center gap-4">
+              <Link href="/" className="flex items-center gap-2.5 no-underline">
+                <span className="w-8 h-8 rounded-[10px] bg-gradient-to-br from-[#C67438] to-[#4B2818] text-white grid place-items-center shadow-sm">
+                  <Zap size={16} strokeWidth={2.4} />
+                </span>
+                <span className="font-[family-name:var(--font-body)] font-bold tracking-[0.04em] text-[15px] text-[#3B2114]">
+                  GRIDGUARD AI
+                </span>
+              </Link>
+              <span className="hidden lg:block h-5 w-px bg-[#E4D9C9]" />
+            </div>
 
-          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-8 text-[15px] text-[var(--mocha)]">
-            <a href="#capabilities" className="hover:text-[var(--espresso)] transition-colors">
-              Capabilities
-            </a>
-            <a href="#architecture" className="hover:text-[var(--espresso)] transition-colors">
-              Architecture
-            </a>
-            <a href="#roi-calculator" className="hover:text-[var(--espresso)] transition-colors">
-              ROI
-            </a>
-            <a href="#faq" className="hover:text-[var(--espresso)] transition-colors">
-              FAQ
-            </a>
-            <a href="#pilot" className="hover:text-[var(--espresso)] transition-colors">
-              Contact
-            </a>
-          </nav>
+            <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7 text-[14px] font-medium text-[#5E4738]">
+              <a href="#platform" className="hover:text-[#3B2114] transition-colors">
+                Platform
+              </a>
+              <a href="#approach" className="hover:text-[#3B2114] transition-colors">
+                Intelligence
+              </a>
+              <a href="#capabilities" className="hover:text-[#3B2114] transition-colors">
+                Solutions
+              </a>
+              <a href="#roi-calculator" className="hover:text-[#3B2114] transition-colors">
+                ROI
+              </a>
+              <a href="#faq" className="hover:text-[#3B2114] transition-colors">
+                About
+              </a>
+            </nav>
 
-          <div className="flex items-center gap-2.5">
-            {authUser ? (
-              <button
-                type="button"
-                onClick={() => logoutCurrentSession()}
-                className="gg-btn gg-btn-line"
+            <div className="flex items-center gap-3">
+              <span className="hidden sm:block h-5 w-px bg-[#E4D9C9]" />
+              {authUser ? (
+                <button
+                  type="button"
+                  onClick={() => logoutCurrentSession()}
+                  className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#3B2114] hover:text-[#C2501B] px-2.5 py-1.5 transition-colors cursor-pointer"
+                >
+                  <User size={15} /> Sign Out
+                </button>
+              ) : (
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#3B2114] hover:text-[#C2501B] px-2.5 py-1.5 no-underline transition-colors"
+                >
+                  <User size={15} /> Sign In
+                </Link>
+              )}
+              <a
+                href={authUser ? '/dashboard' : '#pilot'}
+                className="inline-flex items-center gap-2 rounded-full bg-[#4B2818] hover:bg-[#361B0F] text-[#FCF9F4] px-5 py-2.5 text-[13.5px] font-semibold no-underline transition-colors shadow-sm"
               >
-                Sign Out ({authUser.role})
-              </button>
-            ) : (
-              <Link href="/login" className="gg-btn gg-btn-line">
-                Sign In
-              </Link>
-            )}
-            <Link href={controlHref('/dashboard')} className="gg-btn gg-btn-solid">
-              {!authUser && <Lock size={13} />}
-              {authUser ? 'Open Console' : 'Launch Console'}
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* 1. Asymmetric Editorial Hero (Cream canvas + Ivory showcase card) */}
-      <section className="gg-wrap">
-        <div className="gg-hero">
-          <div className="space-y-6">
-            <p className="t-label">Predictive grid &amp; transformer intelligence</p>
-            <h1 className="t-display text-[var(--espresso)]">
-              Grid intelligence that protects before failure strikes.
-            </h1>
-            <p className="t-body text-[var(--mocha)] max-w-xl">
-              Prevent 11kV &amp; 33kV distribution transformer burnouts, triangulate AT&amp;C power theft, and automate CERC/SERC compliance across India.
-            </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link href={controlHref('/dashboard')} className="gg-btn gg-btn-solid">
-                {!authUser && <Lock size={14} />}
-                {authUser ? 'Enter Command Center' : 'Sign In · Console'}
-              </Link>
-              <a href="#capabilities" className="gg-btn gg-btn-line">
-                Explore capabilities
+                {authUser ? 'Open Console' : 'Request a Pilot'}
+                <ArrowRight size={14} />
               </a>
             </div>
           </div>
+        </header>
 
-          {/* Product Showcase Card (Ivory frame + selector tabs) */}
-          <div className="bg-[var(--ivory)] border border-[var(--sand)] rounded-[var(--radius)] p-3 space-y-3">
-            <div className="gg-photo min-h-[340px]">
-              {heroShowcase.map((img, i) => (
-                <img
-                  key={img.src}
-                  src={img.src}
-                  alt={img.caption}
-                  className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
-                    slideIdx === i ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                  }`}
-                />
-              ))}
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#30231E]/85 to-transparent pointer-events-none"
-              />
-              <div className="relative z-10 w-full p-4 flex items-end justify-between gap-4 text-[var(--ivory)] text-[13px]">
-                <span>{heroShowcase[slideIdx].caption}</span>
-                <span className="t-num font-mono text-xs text-[var(--warm-beige)] shrink-0">
-                  0{slideIdx + 1} / 0{heroShowcase.length}
-                </span>
+        {/* Hero Section */}
+        <section id="platform" className="gg-wrap relative z-10">
+          <div className="gg-hero">
+            {/* Left Copy & CTAs */}
+            <div className="space-y-6">
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#EFE3D4] border border-[#DFCEBA] px-3.5 py-1.5 text-[11px] font-bold tracking-[0.09em] uppercase text-[#7B4B2A]">
+                <Zap size={12} className="text-[#D4652A]" />
+                Predictive Grid &amp; Transformer Intelligence
+              </div>
+
+              <h1 className="font-[family-name:var(--font-heading)] text-[44px] sm:text-[56px] leading-[1.03] tracking-[-0.025em] font-semibold text-[#3B2114]">
+                Predict Grid Failures. Prevent the Outage.
+              </h1>
+
+              <p className="text-[16.5px] leading-[1.6] text-[#5E4738] max-w-[490px]">
+                AI-powered transformer health, theft intelligence, and preventive field operations for India&apos;s 11kV and 33kV distribution grids.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                <Link
+                  href={controlHref('/dashboard')}
+                  className="inline-flex items-center gap-2.5 rounded-full bg-[#4B2818] hover:bg-[#341A0E] text-[#FCF9F4] px-6 py-3.5 text-[14.5px] font-semibold no-underline transition-all shadow-md"
+                >
+                  {!authUser && <Lock size={14} />}
+                  {authUser ? 'Open Command Center' : 'Explore the Platform'}
+                  <ArrowRight size={15} />
+                </Link>
+                <a
+                  href="#pilot"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#FCF9F4] hover:bg-[#F3EAE0] border border-[#D7C6B3] text-[#3B2114] px-6 py-3.5 text-[14.5px] font-medium no-underline transition-colors"
+                >
+                  Request a 30-Day Pilot
+                  <ArrowRight size={15} />
+                </a>
+              </div>
+
+              <div className="flex items-center gap-2 text-[13px] font-medium text-[#6D5748] pt-1">
+                <ShieldCheck size={16} className="text-[#7B4B2A] shrink-0" />
+                <span>Built for DISCOMs · Industrial Parks · Solar &amp; BESS · EV Charging Hubs</span>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              {heroShowcase.map((item, i) => (
-                <button
-                  key={item.tag}
-                  type="button"
-                  onClick={() => setSlideIdx(i)}
-                  className={`px-2.5 py-2 text-left text-xs rounded-[var(--radius)] border transition-colors cursor-pointer ${
-                    slideIdx === i
-                      ? 'bg-[var(--walnut)] text-[var(--ivory)] border-[var(--walnut)] font-semibold'
-                      : 'bg-[var(--cream)] text-[var(--mocha)] border-[var(--sand)] hover:bg-[var(--warm-beige)]'
-                  }`}
-                >
-                  {item.tag}
-                </button>
+            {/* Right Framed Platform Showcase Card */}
+            <div className="rounded-[20px] bg-[#FCF9F4] border border-[#DFD2C3] shadow-[0_24px_60px_rgba(59,33,20,0.12)] overflow-hidden">
+              {/* Preview App Bar */}
+              <div className="flex items-center justify-between px-4 py-3 border-b border-[#EAE0D3] bg-[#FDFBF8]">
+                <div className="flex items-center gap-4">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.04em] text-[#3B2114]">
+                    <span className="w-4 h-4 rounded bg-[#B16A39] text-white grid place-items-center">
+                      <Zap size={10} />
+                    </span>
+                    GRIDGUARD AI
+                  </span>
+                  <div className="hidden sm:flex items-center gap-3 text-[11.5px]">
+                    {previewTabs.map((tab, idx) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTabIdx(idx)}
+                        className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
+                          activeTabIdx === idx
+                            ? 'font-semibold text-[#3B2114] underline underline-offset-4 decoration-[#D4652A] decoration-2'
+                            : 'text-[#867568] hover:text-[#3B2114]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 text-[11px] text-[#5E4738]">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#15803D]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" /> Live
+                  </span>
+                  <Bell size={13} className="text-[#867568]" />
+                  <span className="w-5 h-5 rounded-full bg-[#C67438] text-white text-[10px] font-bold grid place-items-center">
+                    A
+                  </span>
+                </div>
+              </div>
+
+              {/* Preview Body Grid */}
+              <div className="p-3.5 bg-[#F6EFE6] grid grid-cols-1 sm:grid-cols-12 gap-3">
+                {/* Left Column: Visual Substation Feed + 2 Mini Alert Cards */}
+                <div className="sm:col-span-7 flex flex-col gap-3">
+                  <Link
+                    href={controlHref(activePreview.href)}
+                    className="group relative rounded-[14px] overflow-hidden border border-[#DED2C3] min-h-[210px] block no-underline"
+                  >
+                    <img
+                      src={activePreview.image}
+                      alt={activePreview.badge}
+                      className="w-full h-[215px] object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-t from-[#241610]/65 via-transparent to-[#241610]/20"
+                    />
+                    <span className="absolute top-3 left-3 rounded-full bg-[#241610]/75 text-[#FCF9F4] text-[10.5px] font-medium px-2.5 py-1 backdrop-blur-xs">
+                      {activePreview.badge}
+                    </span>
+
+                    {/* Node status pins matching Image 1 */}
+                    <span className="absolute top-14 left-12 w-5 h-5 rounded-full bg-[#16A34A] border-2 border-white text-white grid place-items-center shadow">
+                      <Check size={10} strokeWidth={3} />
+                    </span>
+                    <span className="absolute bottom-14 left-20 w-5 h-5 rounded-full bg-[#16A34A] border-2 border-white text-white grid place-items-center shadow">
+                      <Check size={10} strokeWidth={3} />
+                    </span>
+                    <span className="absolute top-16 right-8 w-5 h-5 rounded-full bg-[#16A34A] border-2 border-white text-white grid place-items-center shadow">
+                      <Check size={10} strokeWidth={3} />
+                    </span>
+                    <span className="absolute bottom-11 right-16 w-7 h-7 rounded-full bg-[#F59E0B] border-2 border-white text-[#241610] grid place-items-center shadow-lg">
+                      <AlertTriangle size={13} strokeWidth={2.5} />
+                    </span>
+                  </Link>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    {/* Thermal Alert Card */}
+                    <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E7DDD0] p-3 flex items-end justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5E4738]">
+                          <Thermometer size={12} className="text-[#DC2626]" />
+                          Thermal Alert
+                        </div>
+                        <div className="font-[family-name:var(--font-heading)] text-[22px] font-bold leading-tight text-[#B91C1C] mt-1 t-num">
+                          {activePreview.thermalTemp}
+                        </div>
+                        <div className="text-[10px] text-[#867568] truncate">{activePreview.thermalAsset}</div>
+                      </div>
+                      <svg viewBox="0 0 60 28" className="w-14 h-7 shrink-0" aria-hidden="true">
+                        <path
+                          d="M2 24 C14 22, 22 14, 34 15 C44 16, 48 6, 58 4"
+                          fill="none"
+                          stroke="#DC2626"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+
+                    {/* AT&C Intelligence Card */}
+                    <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E7DDD0] p-3 flex items-end justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5E4738]">
+                          <Shield size={12} className="text-[#3B2114]" />
+                          AT&amp;C Intelligence
+                        </div>
+                        <div className="font-[family-name:var(--font-heading)] text-[22px] font-bold leading-tight text-[#3B2114] mt-1 t-num">
+                          {activePreview.atcScore}
+                        </div>
+                        <div className="text-[10px] text-[#867568] truncate">{activePreview.atcStatus}</div>
+                      </div>
+                      <div className="flex items-end gap-1 h-7 shrink-0" aria-hidden="true">
+                        {[35, 50, 42, 68, 76, 95].map((h, i) => (
+                          <span
+                            key={i}
+                            className="w-1.5 rounded-t bg-[#7B4B2A]/80"
+                            style={{ height: `${h}%` }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column: Health Arc + R/Y/B Phase Bars + Recent Activity */}
+                <div className="sm:col-span-5 flex flex-col gap-3">
+                  {/* Grid Health Overview */}
+                  <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E7DDD0] p-3">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-[11px] font-semibold text-[#3B2114]">Grid Health Overview</span>
+                      <span className="text-[10px] text-[#867568]">Last 24h</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="relative w-24 h-14 flex items-end justify-center">
+                        <svg viewBox="0 0 100 56" className="w-full h-full">
+                          <path
+                            d="M 12 48 A 38 38 0 0 1 88 48"
+                            fill="none"
+                            stroke="#EFE7DC"
+                            strokeWidth="8"
+                            strokeLinecap="round"
+                          />
+                          <path
+                            d="M 12 48 A 38 38 0 0 1 88 48"
+                            fill="none"
+                            stroke="#16A34A"
+                            strokeWidth="8"
+                            strokeLinecap="round"
+                            strokeDasharray={halfCircumference}
+                            strokeDashoffset={dashOffset}
+                          />
+                        </svg>
+                        <div className="absolute bottom-0 text-center">
+                          <div className="text-[17px] font-bold leading-none text-[#1E1916] t-num">
+                            {activePreview.healthPct}%
+                          </div>
+                          <div className="text-[9.5px] font-medium text-[#15803D]">{activePreview.healthLabel}</div>
+                        </div>
+                      </div>
+                      <svg viewBox="0 0 72 34" className="w-20 h-9" aria-hidden="true">
+                        <path
+                          d="M2 28 L16 20 L30 23 L44 12 L58 15 L70 5"
+                          fill="none"
+                          stroke="#16A34A"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+
+                  {/* Phase Load (R/Y/B) */}
+                  <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E7DDD0] p-3 space-y-2">
+                    <div className="text-[11px] font-semibold text-[#3B2114]">Phase Load (R/Y/B)</div>
+                    {(
+                      [
+                        ['R', activePreview.phases.r, 'var(--phase-r)'],
+                        ['Y', activePreview.phases.y, 'var(--phase-y)'],
+                        ['B', activePreview.phases.b, 'var(--phase-b)'],
+                      ] as const
+                    ).map(([label, val, color]) => (
+                      <div key={label} className="flex items-center gap-2 text-[10.5px]">
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                        <span className="w-3 font-semibold text-[#5E4738]">{label}</span>
+                        <div className="flex-1 h-1.5 rounded-full bg-[#EFE7DC] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{ width: `${val}%`, backgroundColor: color }}
+                          />
+                        </div>
+                        <span className="w-7 text-right font-mono text-[#3B2114]">{val}%</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Recent Activity */}
+                  <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E7DDD0] p-3 space-y-1.5">
+                    <div className="text-[11px] font-semibold text-[#3B2114]">Recent Activity</div>
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="flex items-center gap-1.5 text-[#3B2114]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
+                        Work Order Assigned
+                      </span>
+                      <span className="text-[#867568]">2 min ago</span>
+                    </div>
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="flex items-center gap-1.5 text-[#3B2114]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D97706]" />
+                        Alert Acknowledged
+                      </span>
+                      <span className="text-[#867568]">5 min ago</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 4-Column Metric Summary Bar */}
+          <div className="rounded-[16px] bg-[#FCF9F4] border border-[#DFD2C3] shadow-[0_10px_30px_rgba(59,33,20,0.06)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#EAE0D3]">
+            {summaryMetrics.map((m) => (
+              <div key={m.value} className="px-6 py-5 flex items-center gap-4">
+                <div className="w-10 h-10 rounded-full bg-[#F3EAE0] border border-[#E5D7C6] text-[#7B4B2A] grid place-items-center shrink-0">
+                  <m.Icon size={18} />
+                </div>
+                <div>
+                  <div className="font-[family-name:var(--font-body)] text-[20px] font-bold leading-tight text-[#3B2114] t-num">
+                    {m.value}
+                  </div>
+                  <div className="text-[13px] text-[#6D5748] mt-0.5">{m.label}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* OUR APPROACH — 3 Cards with Arrow Connectors */}
+          <div id="approach" className="py-16 space-y-8">
+            <div className="text-center space-y-2.5">
+              <div className="inline-flex items-center gap-4 text-[11.5px] font-semibold tracking-[0.18em] uppercase text-[#7B4B2A]">
+                <span className="w-12 h-px bg-[#D7C6B3]" />
+                OUR APPROACH
+                <span className="w-12 h-px bg-[#D7C6B3]" />
+              </div>
+              <h2 className="font-[family-name:var(--font-heading)] text-[28px] sm:text-[34px] font-semibold text-[#3B2114]">
+                From reactive maintenance to predictive grid intelligence
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+              {approachSteps.map((item, idx) => (
+                <div key={item.step} className="relative flex items-stretch">
+                  <div className="flex-1 rounded-[16px] bg-[#FCF9F4]/95 border border-[#DFD2C3] px-6 py-5 flex items-center gap-4 shadow-[0_6px_22px_rgba(59,33,20,0.05)]">
+                    <div className="w-12 h-12 rounded-full bg-[#EFE3D4] border border-[#DECBB5] text-[#6E4427] grid place-items-center shrink-0">
+                      <item.Icon size={20} />
+                    </div>
+                    <div>
+                      <div className="text-[14px] font-bold tracking-[0.04em] text-[#3B2114]">
+                        {item.step}
+                      </div>
+                      <p className="text-[13.5px] text-[#6D5748] mt-0.5 leading-snug">
+                        {item.description}
+                      </p>
+                    </div>
+                  </div>
+                  {idx < approachSteps.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="hidden md:grid place-items-center w-6 -mr-3 z-10 text-[#896B53]"
+                    >
+                      <ArrowRight size={16} />
+                    </span>
+                  )}
+                </div>
               ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
-      <hr className="gg-rule" />
-
-      {/* 2. Tailored Grid Intelligence (Ivory-hover Index Rows on Cream) */}
+      {/* Capabilities Index Section */}
       <section id="capabilities" className="gg-wrap gg-section">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-end mb-10">
           <div className="md:col-span-5">
             <p className="t-label mb-2">Core Platform</p>
-            <h2 className="t-h2 text-[var(--espresso)]">Tailored grid intelligence</h2>
+            <h2 className="t-h2 text-[#3B2114]">Tailored grid intelligence</h2>
           </div>
           <div className="md:col-span-7">
-            <p className="t-body text-[var(--mocha)] max-w-xl">
+            <p className="t-body text-[#6D5748] max-w-xl">
               Purpose-built for Indian DISCOM economics—uniting transformer health, AT&amp;C loss triangulation, and surgical load control in one system.
             </p>
           </div>
@@ -276,10 +611,10 @@ export default function LandingPage() {
         <div className="gg-index">
           {capabilityRows.map((row) => (
             <Link key={row.num} href={controlHref(row.href)} className="gg-row no-underline">
-              <span className="n t-num">{row.num}</span>
-              <span className="t-h4 text-[var(--espresso)]">{row.title}</span>
-              <span className="t-small text-[var(--mocha)]">{row.description}</span>
-              <span className="more t-small text-[var(--walnut)] text-right font-semibold inline-flex items-center justify-end gap-1.5">
+              <span className="n t-num text-[#C2501B]">{row.num}</span>
+              <span className="t-h4 text-[#3B2114]">{row.title}</span>
+              <span className="t-small text-[#6D5748]">{row.description}</span>
+              <span className="more t-small text-[#4B2818] text-right font-semibold inline-flex items-center justify-end gap-1.5">
                 {row.tag} <ArrowRight size={13} />
               </span>
             </Link>
@@ -287,41 +622,17 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 3. Dark Walnut Architectural Band — From Substation Edge to Field Crew */}
-      <section id="architecture" className="bg-[var(--walnut)] text-[var(--ivory)] border-t border-b border-[var(--mocha)]">
-        <div className="gg-wrap gg-section space-y-10">
-          <div className="space-y-2">
-            <p className="text-[12px] uppercase tracking-[0.12em] font-semibold text-[var(--bronze)]">
-              Three-Stage Pipeline
-            </p>
-            <h2 className="t-h2 text-[var(--ivory)]">From substation edge to field crew</h2>
-          </div>
-
-          <div className="gg-steps">
-            {workflowSteps.map((step) => (
-              <div key={step.kicker} className="gg-step space-y-2.5">
-                <p className="text-[12px] uppercase tracking-[0.1em] font-semibold text-[var(--bronze)]">
-                  {step.kicker}
-                </p>
-                <h3 className="t-h3 text-[var(--ivory)]">{step.title}</h3>
-                <p className="t-small text-[var(--warm-beige)]">{step.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Interactive ₹ ROI Calculator (Warm Beige Band + Dark Walnut Card) */}
-      <div className="bg-[var(--warm-beige)] border-b border-[var(--sand)]">
+      {/* Interactive ₹ ROI Calculator */}
+      <div className="bg-[#EFE7DC] border-y border-[#E4D9C9]">
         <RoiCalculator />
       </div>
 
-      {/* 5. Frequently Asked (Split Layout on Cream) */}
+      {/* Frequently Asked */}
       <section id="faq" className="gg-wrap gg-section">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-4 space-y-2">
             <p className="t-label">Technical Clarity</p>
-            <h2 className="t-h2 text-[var(--espresso)]">Frequently asked</h2>
+            <h2 className="t-h2 text-[#3B2114]">Frequently asked</h2>
           </div>
 
           <div className="lg:col-span-8 gg-faq">
@@ -334,13 +645,13 @@ export default function LandingPage() {
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
                     className="w-full text-left flex items-baseline gap-3 cursor-pointer"
                   >
-                    <span className="text-xs text-[var(--bronze)] shrink-0">
+                    <span className="text-xs text-[#C2501B] shrink-0">
                       {isOpen ? '▼' : '▶'}
                     </span>
-                    <span className="t-h4 text-[var(--espresso)]">{item.question}</span>
+                    <span className="t-h4 text-[#3B2114]">{item.question}</span>
                   </button>
                   {isOpen && (
-                    <p className="t-small text-[var(--mocha)] mt-3 pl-6 max-w-2xl">
+                    <p className="t-small text-[#6D5748] mt-3 pl-6 max-w-2xl">
                       {item.answer}
                     </p>
                   )}
@@ -351,17 +662,19 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 6. 30-Day Substation Pilot Form (Warm Beige Band + Ivory Form Card) */}
-      <div className="bg-[var(--warm-beige)] border-t border-[var(--sand)]">
+      {/* 30-Day Substation Pilot Form */}
+      <div className="bg-[#EFE7DC] border-t border-[#E4D9C9]">
         <PilotRequestForm />
       </div>
 
-      {/* 7. Minimal Editorial Footer */}
-      <footer className="bg-[var(--cream)]">
+      {/* Footer */}
+      <footer className="bg-[#FAF5EE]">
         <div className="gg-wrap">
           <div className="gg-foot">
-            <span className="gg-logo">GridGuard</span>
-            <span>© 2026 GridGuard AI · Predictive Grid Intelligence for India</span>
+            <span className="gg-logo flex items-center gap-2">
+              <Zap size={15} className="text-[#C2501B]" /> GridGuard AI
+            </span>
+            <span>© 2026 GridGuard AI · Predictive Grid &amp; Transformer Intelligence for India</span>
           </div>
         </div>
       </footer>
