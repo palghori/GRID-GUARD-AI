@@ -94,10 +94,11 @@ export default function LoginPage() {
       router.push(nextPath)
     } catch (err) {
       const msg = err instanceof Error ? err.message : ''
+      const targetLabel = API_BASE || window.location.origin
       if (msg.includes('public key')) {
-        setError(`Authentication server (${API_BASE}) is currently offline or still deploying. Please check your Render dashboard.`)
+        setError(`Authentication server (${targetLabel}) is temporarily unreachable. Please retry in a moment.`)
       } else {
-        setError(`Unable to reach authentication server (${API_BASE}). If Render is waking from sleep, wait 20 seconds and try again.`)
+        setError(`Unable to reach authentication server (${targetLabel}). Please check your connection and try again.`)
       }
     } finally {
       setLoading(false)
