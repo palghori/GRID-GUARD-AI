@@ -87,7 +87,7 @@ export default function NotificationsPage() {
 
         <div className="mt-8 animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
           {notifications.length === 0 ? (
-            <div className="p-12 text-center text-[#686868] bg-[#121a23] rounded border border-[#dbdbdb]">
+            <div className="p-12 text-center text-[var(--muted-foreground)] bg-[var(--card)] rounded border border-[var(--border)]">
               <Bell size={32} className="mx-auto mb-4 opacity-50" />
               <h3>No new notifications</h3>
               <p>You're all caught up!</p>
@@ -97,8 +97,8 @@ export default function NotificationsPage() {
               {notifications.map((notif: any) => {
                 const isRead = readIds.has(notif.alert_id)
                 return (
-                  <div key={notif.alert_id || Math.random()} className={`p-4 bg-[#f5f5f5] rounded border border-[#dbdbdb] flex gap-4 transition-all ${isRead ? 'opacity-60' : ''}`}>
-                    <div className={`mt-1 p-2 rounded shrink-0 ${notif.severity === 'CRITICAL' ? 'bg-red-950 text-red-500' : 'bg-amber-950 text-[#511f1f]'}`}>
+                  <div key={notif.alert_id || Math.random()} className={`p-4 bg-[var(--background)] rounded border border-[var(--border)] flex gap-4 transition-all ${isRead ? 'opacity-60' : ''}`}>
+                    <div className={`mt-1 p-2 rounded shrink-0 ${notif.severity === 'CRITICAL' ? 'bg-red-950 text-red-500' : 'bg-amber-950 text-[var(--primary)]'}`}>
                       <Bell size={20} />
                     </div>
                     <div className="flex-1">
@@ -106,17 +106,17 @@ export default function NotificationsPage() {
                         {notif.message}
                         {!isRead && <span className="w-2 h-2 rounded-full bg-blue-500 inline-block"></span>}
                       </h3>
-                      <div className="text-xs text-[#686868] mt-1">
+                      <div className="text-xs text-[var(--muted-foreground)] mt-1">
                         {new Date(notif.timestamp).toLocaleString()}
                       </div>
                     </div>
                     <div className="flex flex-col gap-2 shrink-0">
                       {!isRead && (
-                        <button onClick={() => markAsRead(notif.alert_id)} className="text-xs bg-[#2a3441] hover:bg-blue-600 px-3 py-1 rounded transition-colors text-[#1c1c1c] flex items-center gap-1">
+                        <button onClick={() => markAsRead(notif.alert_id)} className="text-xs bg-[var(--muted)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] px-3 py-1 rounded transition-colors text-[var(--foreground)] flex items-center gap-1">
                           <Check size={12} /> Mark Read
                         </button>
                       )}
-                      <button onClick={() => deleteNotification(notif.alert_id)} className="text-xs bg-[#2a3441] hover:bg-red-600 px-3 py-1 rounded transition-colors text-[#1c1c1c] flex items-center gap-1">
+                      <button onClick={() => deleteNotification(notif.alert_id)} className="text-xs bg-[var(--muted)] hover:bg-[var(--red)] hover:text-white px-3 py-1 rounded transition-colors text-[var(--foreground)] flex items-center gap-1">
                         <Trash2 size={12} /> Delete
                       </button>
                     </div>

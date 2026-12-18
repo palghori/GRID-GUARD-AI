@@ -152,11 +152,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!authChecked || !authUser) {
     return (
-      <div className="min-h-screen bg-[#f5f5f5] text-[#1c1c1c] flex flex-col items-center justify-center gap-3 font-sans">
-        <div className="w-10 h-10 rounded-full bg-[#511f1f] text-[#f5f5f5] flex items-center justify-center animate-pulse">
+      <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] flex flex-col items-center justify-center gap-3 font-sans">
+        <div className="w-10 h-10 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center animate-pulse">
           <Zap size={18} />
         </div>
-        <p className="text-sm font-medium text-[#686868]">Verifying encrypted operator session...</p>
+        <p className="text-sm font-medium text-[var(--muted-foreground)]">Verifying encrypted operator session...</p>
       </div>
     )
   }
@@ -206,7 +206,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 await logoutCurrentSession()
                 router.push('/login')
               }}
-              className="mt-3 w-full text-xs font-medium py-1.5 px-3 rounded-lg bg-[#f5f5f5] border border-[#dbdbdb] text-[#511f1f] hover:bg-[#e4e4e4] transition-colors"
+              className="mt-3 w-full text-xs font-medium py-1.5 px-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--primary)] hover:bg-[var(--muted)] transition-colors"
             >
               Sign Out Session
             </button>

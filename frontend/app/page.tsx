@@ -221,7 +221,7 @@ export default function LandingPage() {
   ]
 
   return (
-    <div className="relative min-h-screen bg-[#f5f5f5] text-[#1c1c1c] font-sans overflow-x-hidden selection:bg-[#511f1f] selection:text-[#f5f5f5]">
+    <div className="relative min-h-screen bg-[var(--background)] text-[var(--foreground)] font-sans overflow-x-hidden selection:bg-[var(--primary)] selection:text-[var(--primary-foreground)]">
       {/* Subtle Corner Glow Background (Luxe Minimal Perfume-Brand Style) */}
       <div
         aria-hidden="true"
@@ -229,11 +229,11 @@ export default function LandingPage() {
       >
         <div
           className="absolute -top-40 -right-40 w-[560px] h-[560px] rounded-full opacity-[0.09] blur-3xl"
-          style={{ background: 'radial-gradient(circle, #8f3838 0%, #511f1f 45%, transparent 72%)' }}
+          style={{ background: 'radial-gradient(circle, var(--accent) 0%, var(--primary) 45%, transparent 72%)' }}
         />
         <div
           className="absolute top-[38%] -left-48 w-[480px] h-[480px] rounded-full opacity-[0.06] blur-3xl"
-          style={{ background: 'radial-gradient(circle, #511f1f 0%, transparent 70%)' }}
+          style={{ background: 'radial-gradient(circle, var(--primary) 0%, transparent 70%)' }}
         />
       </div>
 
@@ -243,17 +243,17 @@ export default function LandingPage() {
         aria-label="Primary navigation"
         className="fixed z-50 top-5 left-1/2 -translate-x-1/2 w-full max-w-6xl px-4 sm:px-6"
       >
-        <div className="flex items-center justify-between p-2.5 sm:px-4 sm:py-2.5 rounded-xl backdrop-blur-md bg-white/90 text-[#1c1c1c] border border-[#dbdbdb] shadow-[0_8px_30px_rgba(28,28,28,0.06)]">
-          <Link href="/" className="pl-2 text-lg sm:text-xl font-semibold tracking-tight text-[#1c1c1c] no-underline">
+        <div className="flex items-center justify-between p-2.5 sm:px-4 sm:py-2.5 rounded-xl backdrop-blur-md bg-white/90 text-[var(--foreground)] border border-[var(--border)] shadow-[0_8px_30px_rgba(28,28,28,0.06)]">
+          <Link href="/" className="pl-2 text-lg sm:text-xl font-semibold tracking-tight text-[var(--foreground)] no-underline">
             GridGuard
           </Link>
 
-          <div className="hidden md:flex items-center gap-6 text-sm text-[#686868]">
-            <a href="#capabilities" className="hover:text-[#1c1c1c] transition-colors">Capabilities</a>
-            <a href="#how-it-works" className="hover:text-[#1c1c1c] transition-colors">Architecture</a>
-            <a href="#roi-calculator" className="hover:text-[#1c1c1c] transition-colors">ROI</a>
-            <a href="#faq" className="hover:text-[#1c1c1c] transition-colors">FAQ</a>
-            <a href="#pilot" className="hover:text-[#1c1c1c] transition-colors">Contact</a>
+          <div className="hidden md:flex items-center gap-6 text-sm text-[var(--muted-foreground)]">
+            <a href="#capabilities" className="hover:text-[var(--foreground)] transition-colors">Capabilities</a>
+            <a href="#how-it-works" className="hover:text-[var(--foreground)] transition-colors">Architecture</a>
+            <a href="#roi-calculator" className="hover:text-[var(--foreground)] transition-colors">ROI</a>
+            <a href="#faq" className="hover:text-[var(--foreground)] transition-colors">FAQ</a>
+            <a href="#pilot" className="hover:text-[var(--foreground)] transition-colors">Contact</a>
           </div>
 
           <div className="flex items-center gap-2">
@@ -261,21 +261,21 @@ export default function LandingPage() {
               <button
                 type="button"
                 onClick={() => logoutCurrentSession()}
-                className="hidden sm:inline-flex items-center justify-center h-10 px-4 text-xs font-medium rounded-lg border border-[#dbdbdb] bg-white hover:bg-[#f5f5f5] text-[#1c1c1c] transition-colors"
+                className="hidden sm:inline-flex items-center justify-center h-10 px-4 text-xs font-medium rounded-lg border border-[var(--border)] bg-white hover:bg-[var(--background)] text-[var(--foreground)] transition-colors"
               >
                 Sign Out ({authUser.role})
               </button>
             ) : (
               <Link
                 href="/login"
-                className="hidden sm:inline-flex items-center justify-center h-10 px-4 text-xs font-medium rounded-lg border border-[#dbdbdb] bg-white hover:bg-[#f5f5f5] text-[#1c1c1c] transition-colors"
+                className="hidden sm:inline-flex items-center justify-center h-10 px-4 text-xs font-medium rounded-lg border border-[var(--border)] bg-white hover:bg-[var(--background)] text-[var(--foreground)] transition-colors"
               >
                 Sign In
               </Link>
             )}
             <Link
               href={controlHref('/dashboard')}
-              className="inline-flex items-center justify-center gap-1.5 h-10 px-5 text-xs sm:text-sm font-medium rounded-lg bg-[#511f1f] hover:bg-[#3e1717] text-[#f5f5f5] transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 h-10 px-5 text-xs sm:text-sm font-medium rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] transition-colors"
             >
               {!authUser && <Lock size={13} />}
               {authUser ? 'Open Console' : 'Launch Console'}
@@ -284,7 +284,7 @@ export default function LandingPage() {
               type="button"
               aria-label="Toggle menu"
               onClick={() => setMenuOpen((v) => !v)}
-              className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#dbdbdb] bg-white text-[#1c1c1c]"
+              className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[var(--border)] bg-white text-[var(--foreground)]"
             >
               {menuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
@@ -292,13 +292,13 @@ export default function LandingPage() {
         </div>
 
         {menuOpen && (
-          <div className="mt-2 p-4 rounded-xl bg-white border border-[#dbdbdb] shadow-xl flex flex-col gap-2 md:hidden">
+          <div className="mt-2 p-4 rounded-xl bg-white border border-[var(--border)] shadow-xl flex flex-col gap-2 md:hidden">
             {navItems.map((item) => (
               <a
                 key={item.name}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
-                className="px-3 py-2 rounded-lg text-sm font-medium text-[#1c1c1c] hover:bg-[#f5f5f5]"
+                className="px-3 py-2 rounded-lg text-sm font-medium text-[var(--foreground)] hover:bg-[var(--background)]"
               >
                 {item.name}
               </a>
@@ -307,7 +307,7 @@ export default function LandingPage() {
               <Link
                 href="/login"
                 onClick={() => setMenuOpen(false)}
-                className="px-3 py-2 rounded-lg text-sm font-medium text-[#511f1f] hover:bg-[#f5f5f5]"
+                className="px-3 py-2 rounded-lg text-sm font-medium text-[var(--primary)] hover:bg-[var(--background)]"
               >
                 Sign In
               </Link>
@@ -323,29 +323,29 @@ export default function LandingPage() {
         className="relative z-10 flex flex-col items-center justify-center gap-10 w-full min-h-svh pt-28 pb-16"
       >
         <div className="flex flex-col items-center gap-4 w-full max-w-6xl px-6 mx-auto text-center">
-          <div className="px-3.5 py-1 text-xs sm:text-sm bg-white border border-[#dbdbdb] rounded-md w-fit text-[#511f1f] font-medium">
+          <div className="px-3.5 py-1 text-xs sm:text-sm bg-white border border-[var(--border)] rounded-md w-fit text-[var(--primary)] font-medium">
             Predictive Grid &amp; Transformer Intelligence
           </div>
 
-          <h1 className="max-w-4xl text-4xl sm:text-5xl md:text-6xl leading-[1.12] font-semibold tracking-tight text-balance text-[#1c1c1c]">
+          <h1 className="max-w-4xl text-4xl sm:text-5xl md:text-6xl leading-[1.12] font-semibold tracking-tight text-balance text-[var(--foreground)]">
             Grid Intelligence That Protects Before Failure Strikes
           </h1>
 
-          <p className="max-w-2xl text-base md:text-lg leading-snug text-[#686868] text-balance">
+          <p className="max-w-2xl text-base md:text-lg leading-snug text-[var(--muted-foreground)] text-balance">
             Prevent 11kV &amp; 33kV distribution transformer burnouts, triangulate AT&amp;C power theft, and automate CERC/SERC compliance across India.
           </p>
 
           <div className="flex flex-wrap justify-center gap-3 mt-2">
             <Link
               href={controlHref('/dashboard')}
-              className="inline-flex items-center justify-center gap-2 h-11 px-6 text-sm font-medium rounded-lg bg-[#511f1f] hover:bg-[#3e1717] text-[#f5f5f5] transition-colors"
+              className="inline-flex items-center justify-center gap-2 h-11 px-6 text-sm font-medium rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] transition-colors"
             >
               {!authUser && <Lock size={14} />}
               {authUser ? 'Explore Command Center' : 'Sign In · Console'}
             </Link>
             <a
               href="#capabilities"
-              className="inline-flex items-center justify-center h-11 px-6 text-sm font-medium rounded-lg bg-white hover:bg-[#fafafa] text-[#1c1c1c] border border-[#dbdbdb] transition-colors"
+              className="inline-flex items-center justify-center h-11 px-6 text-sm font-medium rounded-lg bg-white hover:bg-[var(--subtle-surface)] text-[var(--foreground)] border border-[var(--border)] transition-colors"
             >
               Our Capabilities
             </a>
@@ -372,14 +372,14 @@ export default function LandingPage() {
                   type="button"
                   onClick={() => setSlideIdx(idx)}
                   aria-label={slide.label}
-                  className="absolute w-[76%] sm:w-[54%] md:w-[42%] aspect-[16/10] p-2 sm:p-2.5 bg-white border border-[#dbdbdb] rounded-xl overflow-hidden shadow-[0_14px_40px_rgba(28,28,28,0.08)] transition-all duration-700 ease-out cursor-pointer text-left"
+                  className="absolute w-[76%] sm:w-[54%] md:w-[42%] aspect-[16/10] p-2 sm:p-2.5 bg-white border border-[var(--border)] rounded-xl overflow-hidden shadow-[0_14px_40px_rgba(28,28,28,0.08)] transition-all duration-700 ease-out cursor-pointer text-left"
                   style={{
                     zIndex: isCenter ? 20 : 10 - abs,
                     opacity,
                     transform: `translateX(${translateX}%) translateY(${translateY}px) scale(${scale}) rotate(${rotate}deg)`,
                   }}
                 >
-                  <div className="relative w-full h-full rounded-lg overflow-hidden bg-[#1c1c1c]">
+                  <div className="relative w-full h-full rounded-lg overflow-hidden bg-[var(--foreground)]">
                     <img
                       src={slide.src}
                       alt={slide.label}
@@ -408,7 +408,7 @@ export default function LandingPage() {
                 aria-label={`Slide ${i + 1}`}
                 onClick={() => setSlideIdx(i)}
                 className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                  slideIdx === i ? 'w-8 bg-[#511f1f]' : 'w-2 bg-[#dbdbdb] hover:bg-[#b5b5b5]'
+                  slideIdx === i ? 'w-8 bg-[var(--primary)]' : 'w-2 bg-[var(--border)] hover:bg-[var(--muted-foreground)]'
                 }`}
               />
             ))}
@@ -420,13 +420,13 @@ export default function LandingPage() {
       <section id="capabilities" className="relative z-10 py-20">
         <div className="flex flex-col gap-10">
           <div className="flex flex-col items-center w-full max-w-6xl px-6 mx-auto gap-3 text-center">
-            <div className="px-3.5 py-1 text-xs sm:text-sm bg-white border border-[#dbdbdb] rounded-md w-fit text-[#511f1f] font-medium">
+            <div className="px-3.5 py-1 text-xs sm:text-sm bg-white border border-[var(--border)] rounded-md w-fit text-[var(--primary)] font-medium">
               Core Platform
             </div>
             <h2 className="max-w-3xl text-3xl md:text-5xl leading-[1.15] font-semibold tracking-tight text-balance">
               Tailored Grid Intelligence
             </h2>
-            <p className="max-w-2xl text-base md:text-lg leading-snug text-[#686868] text-balance">
+            <p className="max-w-2xl text-base md:text-lg leading-snug text-[var(--muted-foreground)] text-balance">
               Purpose-built for Indian DISCOM economics—combining transformer health, AT&amp;C loss triangulation, and surgical load control.
             </p>
           </div>
@@ -436,16 +436,16 @@ export default function LandingPage() {
               <Link
                 key={card.title}
                 href={controlHref(card.href)}
-                className="group flex flex-col gap-3.5 p-3.5 text-left bg-white border border-[#dbdbdb] rounded-xl hover:shadow-[0_12px_30px_rgba(28,28,28,0.06)] transition-all no-underline"
+                className="group flex flex-col gap-3.5 p-3.5 text-left bg-white border border-[var(--border)] rounded-xl hover:shadow-[0_12px_30px_rgba(28,28,28,0.06)] transition-all no-underline"
               >
-                <div className="relative aspect-square rounded-lg overflow-hidden bg-[#e4e4e4]">
+                <div className="relative aspect-square rounded-lg overflow-hidden bg-[var(--muted)]">
                   <img
                     src={card.image}
                     alt={card.title}
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 flex items-center justify-center group-hover:bg-black/15 transition-colors">
-                    <span className="size-11 rounded-full bg-[#511f1f] text-[#f5f5f5] flex items-center justify-center opacity-0 scale-75 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 shadow-lg">
+                    <span className="size-11 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center opacity-0 scale-75 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 shadow-lg">
                       <ArrowUpRight size={18} />
                     </span>
                   </div>
@@ -453,10 +453,10 @@ export default function LandingPage() {
 
                 <div className="px-1 pb-1 flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-lg font-semibold text-[#1c1c1c] leading-snug">{card.title}</h3>
-                    <p className="text-xs sm:text-sm text-[#686868] mt-1">{card.variant}</p>
+                    <h3 className="text-lg font-semibold text-[var(--foreground)] leading-snug">{card.title}</h3>
+                    <p className="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1">{card.variant}</p>
                   </div>
-                  <span className="shrink-0 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#f5f5f5] border border-[#dbdbdb] text-[#511f1f]">
+                  <span className="shrink-0 px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--background)] border border-[var(--border)] text-[var(--primary)]">
                     {card.badge}
                   </span>
                 </div>
@@ -470,13 +470,13 @@ export default function LandingPage() {
       <section id="how-it-works" className="relative z-10 py-20">
         <div className="flex flex-col gap-10">
           <div className="flex flex-col items-center w-full max-w-6xl px-6 mx-auto gap-3 text-center">
-            <div className="px-3.5 py-1 text-xs sm:text-sm bg-white border border-[#dbdbdb] rounded-md w-fit text-[#511f1f] font-medium">
+            <div className="px-3.5 py-1 text-xs sm:text-sm bg-white border border-[var(--border)] rounded-md w-fit text-[var(--primary)] font-medium">
               Engineering Craft
             </div>
             <h2 className="max-w-3xl text-3xl md:text-5xl leading-[1.15] font-semibold tracking-tight text-balance">
               From Substation Edge to Field Crew
             </h2>
-            <p className="max-w-2xl text-base md:text-lg leading-snug text-[#686868] text-balance">
+            <p className="max-w-2xl text-base md:text-lg leading-snug text-[var(--muted-foreground)] text-balance">
               Three auditable stages uniting hardware ingestion, ML risk triangulation, and rapid crew execution.
             </p>
           </div>
@@ -485,22 +485,22 @@ export default function LandingPage() {
             {workflowSteps.map((step, i) => (
               <div
                 key={step.step}
-                className="bg-white border border-[#dbdbdb] rounded-xl p-6 md:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center"
+                className="bg-white border border-[var(--border)] rounded-xl p-6 md:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center"
               >
                 <div className={`md:col-span-6 space-y-4 ${i % 2 === 1 ? 'md:order-2' : ''}`}>
-                  <span className="inline-block px-3 py-1 rounded-md text-xs font-medium bg-[#511f1f] text-[#f5f5f5]">
+                  <span className="inline-block px-3 py-1 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">
                     {step.step}
                   </span>
-                  <h3 className="text-2xl md:text-3xl font-semibold text-[#1c1c1c] leading-tight">
+                  <h3 className="text-2xl md:text-3xl font-semibold text-[var(--foreground)] leading-tight">
                     {step.title}
                   </h3>
-                  <p className="text-sm md:text-base text-[#686868] leading-relaxed">
+                  <p className="text-sm md:text-base text-[var(--muted-foreground)] leading-relaxed">
                     {step.description}
                   </p>
                 </div>
 
                 <div className={`md:col-span-6 ${i % 2 === 1 ? 'md:order-1' : ''}`}>
-                  <div className="aspect-[16/10] rounded-lg overflow-hidden border border-[#dbdbdb] bg-[#e4e4e4]">
+                  <div className="aspect-[16/10] rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--muted)]">
                     <img src={step.image} alt={step.title} className="w-full h-full object-cover" />
                   </div>
                 </div>
@@ -514,13 +514,13 @@ export default function LandingPage() {
       <section id="impact" className="relative z-10 py-20">
         <div className="flex flex-col gap-10">
           <div className="flex flex-col items-center w-full max-w-6xl px-6 mx-auto gap-3 text-center">
-            <div className="px-3.5 py-1 text-xs sm:text-sm bg-white border border-[#dbdbdb] rounded-md w-fit text-[#511f1f] font-medium">
+            <div className="px-3.5 py-1 text-xs sm:text-sm bg-white border border-[var(--border)] rounded-md w-fit text-[var(--primary)] font-medium">
               Field Journal
             </div>
             <h2 className="max-w-3xl text-3xl md:text-5xl leading-[1.15] font-semibold tracking-tight text-balance">
               Engineered for Real Utility Workflows
             </h2>
-            <p className="max-w-2xl text-base md:text-lg leading-snug text-[#686868] text-balance">
+            <p className="max-w-2xl text-base md:text-lg leading-snug text-[var(--muted-foreground)] text-balance">
               Built with distribution circles, load control leads, and field maintenance engineers across India.
             </p>
           </div>
@@ -530,34 +530,34 @@ export default function LandingPage() {
               <Link
                 key={story.title}
                 href={controlHref(story.href)}
-                className="group bg-white border border-[#dbdbdb] rounded-xl p-3.5 flex flex-col justify-between gap-4 hover:shadow-[0_12px_30px_rgba(28,28,28,0.06)] transition-all no-underline"
+                className="group bg-white border border-[var(--border)] rounded-xl p-3.5 flex flex-col justify-between gap-4 hover:shadow-[0_12px_30px_rgba(28,28,28,0.06)] transition-all no-underline"
               >
                 <div className="space-y-4">
-                  <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-[#e4e4e4]">
+                  <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-[var(--muted)]">
                     <img
                       src={story.image}
                       alt={story.title}
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 flex items-center justify-center group-hover:bg-black/15 transition-colors">
-                      <span className="size-11 rounded-full bg-[#511f1f] text-[#f5f5f5] flex items-center justify-center opacity-0 scale-75 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300">
+                      <span className="size-11 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center opacity-0 scale-75 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300">
                         <ArrowUpRight size={18} />
                       </span>
                     </div>
                   </div>
 
                   <div className="px-1.5 space-y-2">
-                    <span className="inline-block px-2.5 py-1 rounded-md text-xs font-medium bg-[#511f1f] text-[#f5f5f5]">
+                    <span className="inline-block px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">
                       {story.category}
                     </span>
-                    <h3 className="text-xl font-semibold text-[#1c1c1c] leading-snug">{story.title}</h3>
-                    <p className="text-sm text-[#686868] leading-relaxed">{story.excerpt}</p>
+                    <h3 className="text-xl font-semibold text-[var(--foreground)] leading-snug">{story.title}</h3>
+                    <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">{story.excerpt}</p>
                   </div>
                 </div>
 
-                <div className="px-1.5 pt-3 border-t border-[#dbdbdb] flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#1c1c1c]">{story.authorName}</span>
-                  <span className="text-[#686868]">{story.meta}</span>
+                <div className="px-1.5 pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[var(--foreground)]">{story.authorName}</span>
+                  <span className="text-[var(--muted-foreground)]">{story.meta}</span>
                 </div>
               </Link>
             ))}
@@ -574,19 +574,19 @@ export default function LandingPage() {
       <section id="faq" className="relative z-10 py-20">
         <div className="w-full max-w-6xl px-6 mx-auto flex flex-col gap-10">
           <div className="flex flex-col items-center gap-3 text-center">
-            <div className="px-3.5 py-1 text-xs sm:text-sm bg-white border border-[#dbdbdb] rounded-md w-fit text-[#511f1f] font-medium">
+            <div className="px-3.5 py-1 text-xs sm:text-sm bg-white border border-[var(--border)] rounded-md w-fit text-[var(--primary)] font-medium">
               Support
             </div>
             <h2 className="max-w-3xl text-3xl md:text-5xl leading-[1.15] font-semibold tracking-tight text-balance">
               Frequently Asked Questions
             </h2>
-            <p className="max-w-2xl text-base md:text-lg leading-snug text-[#686868] text-balance">
+            <p className="max-w-2xl text-base md:text-lg leading-snug text-[var(--muted-foreground)] text-balance">
               Everything utility engineers need to know about deployment, AT&amp;C diagnostics, and compliance.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-5 items-stretch">
-            <div className="md:col-span-2 bg-white border border-[#dbdbdb] rounded-xl overflow-hidden min-h-[280px]">
+            <div className="md:col-span-2 bg-white border border-[var(--border)] rounded-xl overflow-hidden min-h-[280px]">
               <img
                 src="/images/hero-transformer.jpg"
                 alt="Substation transformer diagnostics"
@@ -600,25 +600,25 @@ export default function LandingPage() {
                 return (
                   <div
                     key={item.question}
-                    className="bg-white border border-[#dbdbdb] rounded-xl overflow-hidden"
+                    className="bg-white border border-[var(--border)] rounded-xl overflow-hidden"
                   >
                     <button
                       type="button"
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
                       className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
                     >
-                      <span className="text-sm sm:text-base font-semibold text-[#1c1c1c]">
+                      <span className="text-sm sm:text-base font-semibold text-[var(--foreground)]">
                         {item.question}
                       </span>
                       <Plus
                         size={18}
-                        className={`shrink-0 text-[#511f1f] transition-transform duration-300 ${
+                        className={`shrink-0 text-[var(--primary)] transition-transform duration-300 ${
                           isOpen ? 'rotate-45' : ''
                         }`}
                       />
                     </button>
                     {isOpen && (
-                      <div className="px-5 pb-4 text-sm text-[#686868] leading-relaxed border-t border-[#dbdbdb]/60 pt-3">
+                      <div className="px-5 pb-4 text-sm text-[var(--muted-foreground)] leading-relaxed border-t border-[var(--border)]/60 pt-3">
                         {item.answer}
                       </div>
                     )}
@@ -636,7 +636,7 @@ export default function LandingPage() {
       </div>
 
       {/* 8. FooterBrand (Webild perfume-brand style) */}
-      <footer className="relative z-10 w-full py-16 mt-12 rounded-t-xl overflow-hidden bg-[#511f1f] text-[#f5f5f5]">
+      <footer className="relative z-10 w-full py-16 mt-12 rounded-t-xl overflow-hidden bg-[var(--primary)] text-[var(--primary-foreground)]">
         <div className="w-full max-w-6xl px-6 mx-auto flex flex-col gap-12 md:gap-16">
           <div className="font-semibold tracking-[-0.04em] leading-[0.9] text-[15vw] sm:text-[13vw] md:text-[118px] select-none">
             GridGuard
@@ -683,7 +683,7 @@ export default function LandingPage() {
               <Link href="/login" className="inline-flex items-center gap-2 text-sm font-semibold hover:opacity-75">
                 <ChevronRight size={15} /> Operator Sign In
               </Link>
-              <span className="text-xs text-[#f5f5f5]/75 leading-relaxed pt-1">
+              <span className="text-xs text-[var(--primary-foreground)]/75 leading-relaxed pt-1">
                 © 2026 GridGuard AI<br />Predictive Grid Intelligence for India
               </span>
             </div>

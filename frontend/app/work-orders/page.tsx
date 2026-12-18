@@ -158,7 +158,7 @@ export default function WorkOrders() {
                         <Badge tone={order.priority === 'CRITICAL' ? 'red' : order.priority === 'HIGH' ? 'amber' : 'neutral'}>
                           {order.priority}
                         </Badge>
-                        <span className="ml-2 text-sm text-[#686868]">{order.type}</span>
+                        <span className="ml-2 text-sm text-[var(--muted-foreground)]">{order.type}</span>
                       </td>
                       <td>
                         <Badge tone={order.status === 'COMPLETED' ? 'green' : order.status === 'NEW' ? 'red' : 'blue'}>
@@ -174,7 +174,7 @@ export default function WorkOrders() {
                             setSelectedOrder(order)
                             setCopied(false)
                           }}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#f5f5f5] border border-[#dbdbdb] text-xs text-[#511f1f] hover:border-[#511f1f]"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--primary)] hover:border-[var(--primary)]"
                         >
                           <Languages size={13} /> Checklist
                         </button>
@@ -182,7 +182,7 @@ export default function WorkOrders() {
                     </tr>
                   ))}
                   {filteredOrders.length === 0 && (
-                    <tr><td colSpan={7} className="text-center text-[#686868] py-8">No work orders match this filter.</td></tr>
+                    <tr><td colSpan={7} className="text-center text-[var(--muted-foreground)] py-8">No work orders match this filter.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -198,13 +198,13 @@ export default function WorkOrders() {
             </div>
             <div className="mt-4 space-y-4">
               {crews.map(crew => (
-                <div key={crew.crew_id} className="flex justify-between items-center p-3 bg-[#f5f5f5] rounded border border-[#dbdbdb]">
+                <div key={crew.crew_id} className="flex justify-between items-center p-3 bg-[var(--background)] rounded border border-[var(--border)]">
                   <div>
                     <div className="flex items-center">
-                      <HardHat size={14} className="mr-2 text-[#686868]" />
+                      <HardHat size={14} className="mr-2 text-[var(--muted-foreground)]" />
                       <strong className="text-sm">{crew.crew_name}</strong>
                     </div>
-                    <div className="text-xs text-[#686868] mt-1">{crew.region} · {crew.specialty}</div>
+                    <div className="text-xs text-[var(--muted-foreground)] mt-1">{crew.region} · {crew.specialty}</div>
                   </div>
                   <Badge tone={crew.status === 'AVAILABLE' ? 'green' : crew.status === 'EN_ROUTE' ? 'blue' : 'amber'}>
                     {crew.status.replace('_', ' ')}
@@ -218,15 +218,15 @@ export default function WorkOrders() {
 
       {selectedOrder && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#ffffff] border border-[#dbdbdb] rounded-xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+          <div className="bg-[var(--card)] border border-[var(--border)] rounded-xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[#511f1f] font-semibold text-sm">
+              <div className="flex items-center gap-2 text-[var(--primary)] font-semibold text-sm">
                 <Languages size={16} /> Vernacular Field-Crew Checklist
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedOrder(null)}
-                className="text-[#686868] hover:text-[#1c1c1c]"
+                className="text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
               >
                 <X size={18} />
               </button>
@@ -249,8 +249,8 @@ export default function WorkOrders() {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
                     lang === code
-                      ? 'bg-[#511f1f] text-[#f5f5f5] border-[#511f1f]'
-                      : 'bg-[#f5f5f5] text-[#1c1c1c] border-[#dbdbdb]'
+                      ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                      : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)]'
                   }`}
                 >
                   {label}
@@ -258,7 +258,7 @@ export default function WorkOrders() {
               ))}
             </div>
 
-            <pre className="whitespace-pre-wrap text-xs leading-relaxed bg-[#f5f5f5] border border-[#dbdbdb] rounded-xl p-4 text-[#1c1c1c] font-sans">
+            <pre className="whitespace-pre-wrap text-xs leading-relaxed bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 text-[var(--foreground)] font-sans">
               {buildFieldChecklist(selectedOrder, lang)}
             </pre>
 
@@ -269,7 +269,7 @@ export default function WorkOrders() {
                   navigator.clipboard.writeText(buildFieldChecklist(selectedOrder, lang))
                   setCopied(true)
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#511f1f] hover:bg-[#3e1717] text-[#f5f5f5] font-bold text-xs"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold text-xs"
               >
                 {copied ? <Check size={14} /> : <Copy size={14} />}
                 {copied ? 'Copied for WhatsApp' : 'Copy for WhatsApp'}

@@ -36,29 +36,29 @@ export default function PilotRequestForm() {
     <section id="pilot" className="py-20 px-6 max-w-6xl mx-auto font-sans">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
         {/* Left: Warm Cream Split Form (Webild ContactSplitForm style) */}
-        <div className="bg-[#ffffff]/80 border border-[#dbdbdb] rounded-xl p-7 md:p-10 flex flex-col justify-center">
+        <div className="bg-[var(--card)]/80 border border-[var(--border)] rounded-xl p-7 md:p-10 flex flex-col justify-center">
           <div className="flex flex-col items-center text-center gap-2 mb-7">
-            <span className="px-3.5 py-1 rounded-md text-xs font-medium bg-[#f5f5f5] text-[#511f1f] border border-[#dbdbdb]">
+            <span className="px-3.5 py-1 rounded-md text-xs font-medium bg-[var(--background)] text-[var(--primary)] border border-[var(--border)]">
               30-Day Substation Pilot
             </span>
-            <h2 className="font-sans text-3xl md:text-4xl font-semibold tracking-tight text-[#1c1c1c] leading-[1.15]">
+            <h2 className="font-sans text-3xl md:text-4xl font-semibold tracking-tight text-[var(--foreground)] leading-[1.15]">
               Deploy on One Feeder Circle
             </h2>
-            <p className="text-sm md:text-base text-[#686868] max-w-md">
+            <p className="text-sm md:text-base text-[var(--muted-foreground)] max-w-md">
               Validate thermal alerts and AT&amp;C loss flags on your own DTU, CSV, or SCADA telemetry in under 2 weeks.
             </p>
           </div>
 
           {submitted ? (
-            <div className="bg-[#f5f5f5] border border-[#dbdbdb] rounded-lg p-8 text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-[#511f1f] text-[#f5f5f5] flex items-center justify-center mx-auto">
+            <div className="bg-[var(--background)] border border-[var(--border)] rounded-lg p-8 text-center space-y-3">
+              <div className="w-12 h-12 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center mx-auto">
                 <CheckCircle2 size={24} />
               </div>
-              <h3 className="font-sans text-xl font-semibold text-[#1c1c1c]">Pilot Request Recorded</h3>
-              <p className="text-sm text-[#686868]">
-                Thank you, <strong className="text-[#1c1c1c]">{orgName}</strong>. We have logged your onboarding brief for{' '}
-                <strong className="text-[#1c1c1c]">{dtCount}</strong> and will reach out at{' '}
-                <strong className="text-[#511f1f]">{email}</strong>.
+              <h3 className="font-sans text-xl font-semibold text-[var(--foreground)]">Pilot Request Recorded</h3>
+              <p className="text-sm text-[var(--muted-foreground)]">
+                Thank you, <strong className="text-[var(--foreground)]">{orgName}</strong>. We have logged your onboarding brief for{' '}
+                <strong className="text-[var(--foreground)]">{dtCount}</strong> and will reach out at{' '}
+                <strong className="text-[var(--primary)]">{email}</strong>.
               </p>
               <button
                 type="button"
@@ -68,7 +68,7 @@ export default function PilotRequestForm() {
                   setEmail('')
                   setNotes('')
                 }}
-                className="text-xs font-medium text-[#511f1f] underline pt-2"
+                className="text-xs font-medium text-[var(--primary)] underline pt-2"
               >
                 Submit another request
               </button>
@@ -82,7 +82,7 @@ export default function PilotRequestForm() {
                 aria-label="Utility or Organization Name"
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
-                className="w-full px-5 py-3.5 text-sm bg-[#f5f5f5] border border-[#dbdbdb] rounded-lg text-[#1c1c1c] placeholder:text-[#7c6d71] focus:outline-none focus:border-[#511f1f]"
+                className="w-full px-5 py-3.5 text-sm bg-[var(--background)] border border-[var(--border)] rounded-lg text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)]"
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -90,7 +90,7 @@ export default function PilotRequestForm() {
                   aria-label="Segment"
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
-                  className="w-full px-4 py-3.5 text-sm bg-[#f5f5f5] border border-[#dbdbdb] rounded-lg text-[#1c1c1c] focus:outline-none focus:border-[#511f1f]"
+                  className="w-full px-4 py-3.5 text-sm bg-[var(--background)] border border-[var(--border)] rounded-lg text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
                 >
                   <option>State DISCOM / Utility</option>
                   <option>Industrial Park / SEZ</option>
@@ -102,7 +102,7 @@ export default function PilotRequestForm() {
                   aria-label="Transformer Scale"
                   value={dtCount}
                   onChange={(e) => setDtCount(e.target.value)}
-                  className="w-full px-4 py-3.5 text-sm bg-[#f5f5f5] border border-[#dbdbdb] rounded-lg text-[#1c1c1c] focus:outline-none focus:border-[#511f1f]"
+                  className="w-full px-4 py-3.5 text-sm bg-[var(--background)] border border-[var(--border)] rounded-lg text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
                 >
                   <option>Under 100 DTs</option>
                   <option>100 - 500 DTs</option>
@@ -118,7 +118,7 @@ export default function PilotRequestForm() {
                 aria-label="Work Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-5 py-3.5 text-sm bg-[#f5f5f5] border border-[#dbdbdb] rounded-lg text-[#1c1c1c] placeholder:text-[#7c6d71] focus:outline-none focus:border-[#511f1f]"
+                className="w-full px-5 py-3.5 text-sm bg-[var(--background)] border border-[var(--border)] rounded-lg text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)]"
               />
 
               <textarea
@@ -127,13 +127,13 @@ export default function PilotRequestForm() {
                 aria-label="Project details"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-5 py-3.5 text-sm bg-[#f5f5f5] border border-[#dbdbdb] rounded-lg text-[#1c1c1c] placeholder:text-[#7c6d71] focus:outline-none focus:border-[#511f1f] resize-none"
+                className="w-full px-5 py-3.5 text-sm bg-[var(--background)] border border-[var(--border)] rounded-lg text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] resize-none"
               />
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-2 bg-[#511f1f] hover:bg-[#3e1717] text-[#f5f5f5] font-medium py-3.5 px-6 rounded-lg transition-all text-sm disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-medium py-3.5 px-6 rounded-lg transition-all text-sm disabled:opacity-50"
               >
                 {submitting ? 'Submitting...' : 'Start Substation Pilot'} <Send size={15} />
               </button>
@@ -142,14 +142,14 @@ export default function PilotRequestForm() {
         </div>
 
         {/* Right: Full-bleed Architectural Photography Card */}
-        <div className="relative min-h-[380px] md:min-h-[520px] rounded-xl overflow-hidden border border-[#dbdbdb]">
+        <div className="relative min-h-[380px] md:min-h-[520px] rounded-xl overflow-hidden border border-[var(--border)]">
           <img
             src="/images/hero-transformer.jpg"
             alt="High-voltage industrial distribution transformer at twilight"
             className="absolute inset-0 w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#1c1c1c]/85 via-[#1c1c1c]/20 to-transparent" />
-          <div className="relative z-10 h-full flex flex-col justify-end p-8 text-[#f5f5f5]">
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+          <div className="relative z-10 h-full flex flex-col justify-end p-8 text-[var(--primary-foreground)]">
             <span className="text-xs font-mono uppercase tracking-widest text-[#ffaa70] mb-2">
               On-Premise or India VPC
             </span>

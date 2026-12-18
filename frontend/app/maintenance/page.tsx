@@ -131,7 +131,7 @@ export default function MaintenancePage() {
                         </div>
                       </td>
                       <td><span className="text-red font-semibold"><Clock size={13} className="inline mr-1 mb-0.5" />{item.window}</span></td>
-                      <td className="text-[#1c1c1c]">{item.rec}</td>
+                      <td className="text-[var(--foreground)]">{item.rec}</td>
                       <td><button className="button primary px-3 py-1.5 text-xs">Schedule</button></td>
                     </tr>
                   ))}
@@ -143,12 +143,12 @@ export default function MaintenancePage() {
           {/* Simulator */}
           <Panel title="Planned Outage Simulator" eyebrow="IMPACT ANALYSIS">
             <div className="flex flex-col space-y-4 h-full">
-              <p className="text-sm text-[#686868]">Simulate grid impact for scheduled asset downtime before approving work orders.</p>
+              <p className="text-sm text-[var(--muted-foreground)]">Simulate grid impact for scheduled asset downtime before approving work orders.</p>
               
               <div className="field-group flex flex-col space-y-1.5">
-                <label className="text-xs font-semibold text-[#686868] uppercase tracking-wider">Target Asset</label>
+                <label className="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">Target Asset</label>
                 <select 
-                  className="bg-[#f5f5f5] border border-[#dbdbdb] text-sm text-[#1c1c1c] rounded p-2 outline-none focus:border-blue-500 transition-colors"
+                  className="bg-[var(--background)] border border-[var(--border)] text-sm text-[var(--foreground)] rounded p-2 outline-none focus:border-blue-500 transition-colors"
                   value={simAsset} onChange={(e) => setSimAsset(e.target.value)}
                 >
                   <option value="TX-1001">TX-1001 (Westgate Transformer 1)</option>
@@ -167,28 +167,28 @@ export default function MaintenancePage() {
               </button>
 
               {simResult && (
-                <div className="mt-4 p-4 rounded bg-[#f5f5f5] border border-[#dbdbdb] text-sm animate-fade-in">
-                  <h4 className="font-semibold text-[#1c1c1c] mb-3 flex items-center"><CheckCircle2 size={15} className="text-green-500 mr-2" /> Simulation Complete</h4>
+                <div className="mt-4 p-4 rounded bg-[var(--background)] border border-[var(--border)] text-sm animate-fade-in">
+                  <h4 className="font-semibold text-[var(--foreground)] mb-3 flex items-center"><CheckCircle2 size={15} className="text-green-500 mr-2" /> Simulation Complete</h4>
                   <div className="grid grid-cols-2 gap-3 mb-3">
                     <div>
-                      <div className="text-xs text-[#686868] mb-0.5">Est. Downtime</div>
-                      <div className="font-medium text-[#1c1c1c]">{simResult.downtime}</div>
+                      <div className="text-xs text-[var(--muted-foreground)] mb-0.5">Est. Downtime</div>
+                      <div className="font-medium text-[var(--foreground)]">{simResult.downtime}</div>
                     </div>
                     <div>
-                      <div className="text-xs text-[#686868] mb-0.5">Customers Affected</div>
-                      <div className="font-medium text-[#511f1f]">{simResult.customers}</div>
+                      <div className="text-xs text-[var(--muted-foreground)] mb-0.5">Customers Affected</div>
+                      <div className="font-medium text-[var(--primary)]">{simResult.customers}</div>
                     </div>
                     <div>
-                      <div className="text-xs text-[#686868] mb-0.5">Grid Risk Shift</div>
-                      <div className="font-medium text-[#1c1c1c]">{simResult.risk}</div>
+                      <div className="text-xs text-[var(--muted-foreground)] mb-0.5">Grid Risk Shift</div>
+                      <div className="font-medium text-[var(--foreground)]">{simResult.risk}</div>
                     </div>
                     <div>
-                      <div className="text-xs text-[#686868] mb-0.5">Est. Maintenance Cost</div>
-                      <div className="font-medium text-[#1c1c1c]">{simResult.cost}</div>
+                      <div className="text-xs text-[var(--muted-foreground)] mb-0.5">Est. Maintenance Cost</div>
+                      <div className="font-medium text-[var(--foreground)]">{simResult.cost}</div>
                     </div>
                   </div>
-                  <div className="pt-3 border-t border-[#dbdbdb]">
-                    <div className="text-xs text-[#686868] mb-0.5">Rerouting Plan</div>
+                  <div className="pt-3 border-t border-[var(--border)]">
+                    <div className="text-xs text-[var(--muted-foreground)] mb-0.5">Rerouting Plan</div>
                     <div className="font-medium text-blue-400">{simResult.reroute}</div>
                   </div>
                 </div>
@@ -201,17 +201,17 @@ export default function MaintenancePage() {
             <div className="flex flex-col space-y-6">
               {schedule.map((day) => (
                 <div key={day.date}>
-                  <h3 className="text-xs font-semibold text-[#686868] uppercase tracking-wider mb-3">{day.date}</h3>
+                  <h3 className="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wider mb-3">{day.date}</h3>
                   <div className="flex flex-col space-y-2.5">
                     {day.tasks.map(task => (
-                      <div key={task.id} className="flex items-center justify-between p-3 rounded bg-[#f5f5f5] border border-[#dbdbdb]">
+                      <div key={task.id} className="flex items-center justify-between p-3 rounded bg-[var(--background)] border border-[var(--border)]">
                         <div className="flex items-center">
-                          <div className={`w-8 h-8 rounded flex items-center justify-center mr-3 ${task.status === 'In Progress' ? 'bg-blue-500/20 text-blue-400' : 'bg-[#e4e4e4] text-[#686868]'}`}>
+                          <div className={`w-8 h-8 rounded flex items-center justify-center mr-3 ${task.status === 'In Progress' ? 'bg-blue-500/20 text-blue-400' : 'bg-[var(--muted)] text-[var(--muted-foreground)]'}`}>
                             {task.status === 'In Progress' ? <Wrench size={14} /> : <Calendar size={14} />}
                           </div>
                           <div>
-                            <div className="font-medium text-sm text-[#1c1c1c]">{task.asset} <span className="text-[#686868] mx-1">·</span> {task.type}</div>
-                            <div className="text-xs text-[#686868] mt-0.5">{task.id} — Assigned to {task.crew}</div>
+                            <div className="font-medium text-sm text-[var(--foreground)]">{task.asset} <span className="text-[var(--muted-foreground)] mx-1">·</span> {task.type}</div>
+                            <div className="text-xs text-[var(--muted-foreground)] mt-0.5">{task.id} — Assigned to {task.crew}</div>
                           </div>
                         </div>
                         <Badge tone={task.status === 'In Progress' ? 'blue' : 'neutral'}>{task.status}</Badge>
@@ -231,12 +231,12 @@ export default function MaintenancePage() {
                 return (
                   <div key={item.item}>
                     <div className="flex justify-between text-sm mb-1.5">
-                      <span className="text-[#1c1c1c] font-medium">{item.item}</span>
-                      <span className={item.status === 'warning' ? 'text-[#511f1f] font-bold' : 'text-[#686868]'}>
-                        {item.current} <span className="text-[#686868] font-normal">/ {item.min} min</span>
+                      <span className="text-[var(--foreground)] font-medium">{item.item}</span>
+                      <span className={item.status === 'warning' ? 'text-[var(--primary)] font-bold' : 'text-[var(--muted-foreground)]'}>
+                        {item.current} <span className="text-[var(--muted-foreground)] font-normal">/ {item.min} min</span>
                       </span>
                     </div>
-                    <div className="h-1.5 w-full bg-[#f5f5f5] rounded-full overflow-hidden">
+                    <div className="h-1.5 w-full bg-[var(--background)] rounded-full overflow-hidden">
                       <div 
                         className={`h-full rounded-full ${item.status === 'warning' ? 'bg-amber-500' : 'bg-green-500'}`} 
                         style={{ width: `${percent}%` }} 
@@ -255,17 +255,17 @@ export default function MaintenancePage() {
           <Panel title="Historical Logs" eyebrow="ACTIVITY" className="col-span-1">
              <div className="flex flex-col space-y-0 relative">
                {/* Timeline line */}
-               <div className="absolute left-4 top-2 bottom-2 w-px bg-[#2a3441] z-0"></div>
+               <div className="absolute left-4 top-2 bottom-2 w-px bg-[var(--border)] z-0"></div>
                
                {logs.map((log, i) => (
-                 <div key={log.id} className="relative z-10 flex items-start py-3 pl-10 pr-2 hover:bg-[#f5f5f5]/50 rounded transition-colors group cursor-pointer">
-                   <div className="absolute left-2.5 top-4 w-3 h-3 rounded-full bg-[#ffffff] border-2 border-slate-600 group-hover:border-blue-400 transition-colors"></div>
+                 <div key={log.id} className="relative z-10 flex items-start py-3 pl-10 pr-2 hover:bg-[var(--background)]/50 rounded transition-colors group cursor-pointer">
+                   <div className="absolute left-2.5 top-4 w-3 h-3 rounded-full bg-[var(--card)] border-2 border-slate-600 group-hover:border-blue-400 transition-colors"></div>
                    <div className="flex-1">
                      <div className="flex justify-between items-baseline mb-0.5">
-                       <strong className="text-sm text-[#1c1c1c] font-medium">{log.action}</strong>
-                       <span className="text-xs text-[#686868]">{log.date}</span>
+                       <strong className="text-sm text-[var(--foreground)] font-medium">{log.action}</strong>
+                       <span className="text-xs text-[var(--muted-foreground)]">{log.date}</span>
                      </div>
-                     <div className="text-xs text-[#686868]">
+                     <div className="text-xs text-[var(--muted-foreground)]">
                        <span className="text-blue-400">{log.asset}</span> by {log.crew}
                      </div>
                    </div>
@@ -311,7 +311,7 @@ export default function MaintenancePage() {
                     { item: 'Industrial Batteries', current: 2, min: 15, status: 'warning' }
                   ].map((item, i) => (
                     <tr key={i}>
-                      <td><strong className="text-[#1c1c1c] text-xs">{item.item}</strong></td>
+                      <td><strong className="text-[var(--foreground)] text-xs">{item.item}</strong></td>
                       <td>{item.current}</td>
                       <td>{item.min}</td>
                       <td><Badge tone={item.status === 'warning' ? 'amber' : 'green'}>{item.status === 'warning' ? 'Low Stock' : 'Adequate'}</Badge></td>
@@ -338,22 +338,22 @@ export default function MaintenancePage() {
           </div>
           <div className="mt-4 max-h-[60vh] overflow-y-auto pr-2">
             <div className="flex flex-col space-y-0 relative">
-               <div className="absolute left-4 top-2 bottom-2 w-px bg-[#2a3441] z-0"></div>
+               <div className="absolute left-4 top-2 bottom-2 w-px bg-[var(--border)] z-0"></div>
                {[...logs, 
                  { id: 'LOG-988', date: 'Oct 02, 2026', asset: 'TX-1001', action: 'Fan lubrication', crew: 'Team Charlie', status: 'Completed' },
                  { id: 'LOG-987', date: 'Sep 28, 2026', asset: 'SS-Valley', action: 'Quarterly inspection', crew: 'Team Alpha', status: 'Completed' },
                  { id: 'LOG-986', date: 'Sep 25, 2026', asset: 'LN-South-2', action: 'Fallen tree removal', crew: 'Team Delta', status: 'Completed' },
                  { id: 'LOG-985', date: 'Sep 20, 2026', asset: 'CB-4092', action: 'Firmware update', crew: 'Team Beta', status: 'Completed' },
                ].map((log, i) => (
-                 <div key={log.id} className="relative z-10 flex items-start py-3 pl-10 pr-2 hover:bg-[#f5f5f5]/50 rounded transition-colors group cursor-pointer">
-                   <div className="absolute left-2.5 top-4 w-3 h-3 rounded-full bg-[#ffffff] border-2 border-slate-600 group-hover:border-blue-400 transition-colors"></div>
+                 <div key={log.id} className="relative z-10 flex items-start py-3 pl-10 pr-2 hover:bg-[var(--background)]/50 rounded transition-colors group cursor-pointer">
+                   <div className="absolute left-2.5 top-4 w-3 h-3 rounded-full bg-[var(--card)] border-2 border-slate-600 group-hover:border-blue-400 transition-colors"></div>
                    <div className="flex-1">
                      <div className="flex justify-between items-baseline mb-0.5">
-                       <strong className="text-sm text-[#1c1c1c] font-medium">{log.action}</strong>
-                       <span className="text-xs text-[#686868]">{log.date}</span>
+                       <strong className="text-sm text-[var(--foreground)] font-medium">{log.action}</strong>
+                       <span className="text-xs text-[var(--muted-foreground)]">{log.date}</span>
                      </div>
-                     <div className="text-xs text-[#686868]">
-                       <span className="text-blue-400">{log.asset}</span> by {log.crew} <span className="ml-2 text-[#686868]">[{log.id}]</span>
+                     <div className="text-xs text-[var(--muted-foreground)]">
+                       <span className="text-blue-400">{log.asset}</span> by {log.crew} <span className="ml-2 text-[var(--muted-foreground)]">[{log.id}]</span>
                      </div>
                    </div>
                  </div>

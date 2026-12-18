@@ -67,27 +67,27 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f5f5] text-[#1c1c1c] flex items-center justify-center p-6 font-sans">
-      <div className="w-full max-w-md bg-[#ffffff] rounded-xl p-8 border border-[#dbdbdb] shadow-[0_20px_50px_rgba(28,28,28,0.06)] space-y-6">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] flex items-center justify-center p-6 font-sans">
+      <div className="w-full max-w-md bg-[var(--card)] rounded-xl p-8 border border-[var(--border)] shadow-[0_20px_50px_rgba(28,28,28,0.06)] space-y-6">
         <div className="flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 text-[#1c1c1c] no-underline">
-            <div className="w-9 h-9 bg-[#511f1f] rounded-lg flex items-center justify-center text-[#f5f5f5]">
+          <Link href="/" className="flex items-center gap-2.5 text-[var(--foreground)] no-underline">
+            <div className="w-9 h-9 bg-[var(--primary)] rounded-lg flex items-center justify-center text-[var(--primary-foreground)]">
               <Zap size={18} />
             </div>
             <div>
               <span className="font-semibold tracking-tight text-sm block leading-none">GridGuard AI</span>
-              <span className="text-[10px] font-mono text-[#686868] uppercase tracking-widest">RBAC Access</span>
+              <span className="text-[10px] font-mono text-[var(--muted-foreground)] uppercase tracking-widest">RBAC Access</span>
             </div>
           </Link>
-          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-md">
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--green)] bg-[var(--green-bg)] border border-[var(--green-border)] px-2.5 py-1 rounded-md">
             <KeyRound size={12} /> AES-256-GCM E2EE
           </span>
         </div>
 
         <div>
-          <h1 className="font-sans text-2xl font-semibold text-[#1c1c1c]">Operator Sign In</h1>
-          <p className="text-xs text-[#686868] mt-1">
-            Sign in to access <span className="font-mono text-[#511f1f]">{nextPath}</span>. Sessions are ECDH/AES-256-GCM encrypted and terminate automatically when you close the website.
+          <h1 className="font-sans text-2xl font-semibold text-[var(--foreground)]">Operator Sign In</h1>
+          <p className="text-xs text-[var(--muted-foreground)] mt-1">
+            Sign in to access <span className="font-mono text-[var(--primary)]">{nextPath}</span>. Sessions are ECDH/AES-256-GCM encrypted and terminate automatically when you close the website.
           </p>
         </div>
 
@@ -103,8 +103,8 @@ export default function LoginPage() {
               }}
               className={`px-2.5 py-2 rounded-lg text-xs font-medium border transition-colors ${
                 email === p.email
-                  ? 'bg-[#511f1f] text-[#f5f5f5] border-[#511f1f]'
-                  : 'bg-[#f5f5f5] text-[#1c1c1c] border-[#dbdbdb] hover:bg-[#eaeaea]'
+                  ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                  : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--muted)]'
               }`}
             >
               {p.label}
@@ -113,14 +113,14 @@ export default function LoginPage() {
         </div>
 
         {error && (
-          <div className="p-3 rounded-lg bg-[#fff1f2] border border-[#fecdd3] text-[#9f1239] text-xs">
+          <div className="p-3 rounded-lg bg-[var(--red-bg)] border border-[var(--red-border)] text-[var(--red-text)] text-xs">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="login-email" className="block text-xs font-mono uppercase text-[#686868] mb-1.5">
+            <label htmlFor="login-email" className="block text-xs font-mono uppercase text-[var(--muted-foreground)] mb-1.5">
               Work Email
             </label>
             <input
@@ -129,12 +129,12 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg bg-[#f5f5f5] border border-[#dbdbdb] text-[#1c1c1c] text-sm focus:outline-none focus:border-[#511f1f]"
+              className="w-full px-4 py-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-sm focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
 
           <div>
-            <label htmlFor="login-password" className="block text-xs font-mono uppercase text-[#686868] mb-1.5">
+            <label htmlFor="login-password" className="block text-xs font-mono uppercase text-[var(--muted-foreground)] mb-1.5">
               Password
             </label>
             <input
@@ -143,14 +143,14 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg bg-[#f5f5f5] border border-[#dbdbdb] text-[#1c1c1c] text-sm focus:outline-none focus:border-[#511f1f]"
+              className="w-full px-4 py-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-sm focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 bg-[#511f1f] hover:bg-[#3e1717] text-[#f5f5f5] font-medium py-3.5 rounded-lg text-sm transition-all disabled:opacity-50"
+            className="w-full inline-flex items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-medium py-3.5 rounded-lg text-sm transition-all disabled:opacity-50"
           >
             <Lock size={15} />
             {loading ? 'Encrypting & Signing In...' : 'Sign In Securely'}
@@ -158,11 +158,11 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="flex items-center justify-between text-xs text-[#686868] pt-2 border-t border-[#dbdbdb]">
-          <Link href="/" className="hover:text-[#511f1f] font-medium">
+        <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--border)]">
+          <Link href="/" className="hover:text-[var(--primary)] font-medium">
             ← Public Website
           </Link>
-          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#15803d]">
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--green)]">
             <ShieldCheck size={12} /> HttpOnly Session
           </span>
         </div>
