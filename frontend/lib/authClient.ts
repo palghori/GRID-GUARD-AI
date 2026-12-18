@@ -197,10 +197,13 @@ export function subscribeToSessionSync(
 }
 
 export async function fetchCurrentSession(): Promise<{ user: SessionUser; session: any } | null> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 10_000)
   try {
     const res = await fetch(`${API_BASE}/api/auth/me`, {
       credentials: 'include',
       cache: 'no-store',
+      signal: controller.signal,
     })
     if (!res.ok) {
       localStorage.removeItem(USER_CACHE_KEY)
@@ -213,6 +216,8 @@ export async function fetchCurrentSession(): Promise<{ user: SessionUser; sessio
     return json
   } catch {
     return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 

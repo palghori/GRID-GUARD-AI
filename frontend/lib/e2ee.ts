@@ -8,6 +8,16 @@ type ServerPublicKeyInfo = {
 
 let cachedServerKey: ServerPublicKeyInfo | null = null
 
+async function fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 18_000): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(input, { ...init, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = ''
   for (let i = 0; i < bytes.length; i += 1) {
@@ -20,7 +30,7 @@ async function fetchServerKey(forceRefresh = false): Promise<ServerPublicKeyInfo
   if (cachedServerKey && !forceRefresh) {
     return cachedServerKey
   }
-  const res = await fetch(`${API_BASE}/api/security/public-key`, {
+  const res = await fetchWithTimeout(`${API_BASE}/api/security/public-key`, {
     credentials: 'include',
     cache: 'no-store',
   })
@@ -99,7 +109,7 @@ async function encryptPayload(payload: unknown, serverKey: ServerPublicKeyInfo) 
 export async function encryptedPost(path: string, body: unknown): Promise<Response> {
   const send = async (forceRefresh: boolean) => {
     if (typeof window === 'undefined' || !window.crypto?.subtle) {
-      return fetch(`${API_BASE}${path}`, {
+      return fetchWithTimeout(`${API_BASE}${path}`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -110,7 +120,7 @@ export async function encryptedPost(path: string, body: unknown): Promise<Respon
     const serverKey = await fetchServerKey(forceRefresh)
     const envelope = await encryptPayload(body, serverKey)
 
-    return fetch(`${API_BASE}${path}`, {
+    return fetchWithTimeout(`${API_BASE}${path}`, {
       method: 'POST',
       credentials: 'include',
       headers: {
