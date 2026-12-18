@@ -8,7 +8,7 @@ type ServerPublicKeyInfo = {
 
 let cachedServerKey: ServerPublicKeyInfo | null = null
 
-async function fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 18_000): Promise<Response> {
+async function fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 55_000): Promise<Response> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
@@ -131,8 +131,13 @@ export async function encryptedPost(path: string, body: unknown): Promise<Respon
     })
   }
 
-  const res = await send(false)
-  if (res.status === 400) {
+  let res = await send(false)
+  if (res.status === 502 || res.status === 503) {
+    // Wait briefly if Render Free Tier is finishing cold boot, then retry once
+    await new Promise((resolve) => setTimeout(resolve, 4000))
+    cachedServerKey = null
+    res = await send(true)
+  } else if (res.status === 400) {
     // Retry once with refreshed server key in case backend restarted
     cachedServerKey = null
     return send(true)

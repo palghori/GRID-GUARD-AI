@@ -26,7 +26,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [nextPath, setNextPath] = useState('/dashboard')
-  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking')
+  const [backendStatus, setBackendStatus] = useState<'checking' | 'waking' | 'online' | 'offline'>('checking')
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -37,15 +37,37 @@ export default function LoginPage() {
     fetchCurrentSession().then((res) => {
       if (res?.user) router.replace(safeNext)
     })
-    fetch(`${API_BASE}/api/health`, { credentials: 'include' })
-      .then((r) => setBackendStatus(r.ok ? 'online' : 'offline'))
-      .catch(() => setBackendStatus('offline'))
 
-    return subscribeToSessionSync((ev) => {
+    let cancelled = false
+    const checkHealthWithWakeRetry = async () => {
+      for (let attempt = 0; attempt < 6 && !cancelled; attempt++) {
+        try {
+          const r = await fetch(`${API_BASE}/api/health`, { credentials: 'include', cache: 'no-store' })
+          if (r.ok) {
+            if (!cancelled) setBackendStatus('online')
+            return
+          }
+        } catch {
+          // network error / CORS while 502 waking
+        }
+        if (!cancelled && attempt < 5) {
+          setBackendStatus('waking')
+          await new Promise((resolve) => setTimeout(resolve, 5000))
+        }
+      }
+      if (!cancelled) setBackendStatus('offline')
+    }
+    checkHealthWithWakeRetry()
+
+    const unsub = subscribeToSessionSync((ev) => {
       if (ev.type === 'SIGNED_IN' && ev.user) {
         router.replace(safeNext)
       }
     })
+    return () => {
+      cancelled = true
+      unsub()
+    }
   }, [router])
 
   const handleSubmit = async (e: FormEvent) => {
@@ -98,9 +120,18 @@ export default function LoginPage() {
           <span className={`inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-[var(--radius)] border ${
             backendStatus === 'offline'
               ? 'text-[var(--red-text)] bg-[var(--red-bg)] border-[var(--red-border)]'
-              : 'text-[var(--green)] bg-[var(--green-bg)] border-[var(--green-border)]'
+              : backendStatus === 'waking' || backendStatus === 'checking'
+                ? 'text-[var(--amber-text)] bg-[var(--amber-bg)] border-[var(--amber-border)]'
+                : 'text-[var(--green)] bg-[var(--green-bg)] border-[var(--green-border)]'
           }`}>
-            <KeyRound size={12} /> {backendStatus === 'offline' ? 'Backend Offline (502)' : 'AES-256-GCM E2EE'}
+            <KeyRound size={12} />{' '}
+            {backendStatus === 'offline'
+              ? 'Backend Offline (502)'
+              : backendStatus === 'waking'
+                ? 'Waking Server...'
+                : backendStatus === 'checking'
+                  ? 'Connecting...'
+                  : 'AES-256-GCM E2EE'}
           </span>
         </div>
 
