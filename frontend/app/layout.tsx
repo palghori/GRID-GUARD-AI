@@ -1,11 +1,15 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
-import { Inter, Playfair_Display } from 'next/font/google'
+import { Fraunces, Inter } from 'next/font/google'
 import AppShell from './components/AppShell'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
-const playfair = Playfair_Display({ subsets: ['latin'], variable: '--font-playfair' })
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-fraunces',
+})
 
 export const metadata: Metadata = {
   title: 'GridGuard AI | Predictive Grid & Transformer Intelligence for India',
@@ -15,7 +19,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#f5f5f5',
+  themeColor: '#F6EFE3',
   width: 'device-width',
   initialScale: 1,
 }
@@ -23,7 +27,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`antialiased ${inter.variable} ${playfair.variable}`}>
+      <body className={`antialiased ${inter.variable} ${fraunces.variable}`}>
         <AppShell>
           {children}
         </AppShell>

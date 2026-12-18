@@ -68,24 +68,24 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] flex items-center justify-center p-6 font-sans">
-      <div className="w-full max-w-md bg-[var(--card)] rounded-xl p-8 border border-[var(--border)] shadow-[0_20px_50px_rgba(28,28,28,0.06)] space-y-6">
+      <div className="w-full max-w-md bg-[var(--card)] rounded-[var(--radius)] p-8 border border-[var(--border)] space-y-6">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5 text-[var(--foreground)] no-underline">
-            <div className="w-9 h-9 bg-[var(--primary)] rounded-lg flex items-center justify-center text-[var(--primary-foreground)]">
+            <div className="w-9 h-9 bg-[var(--primary)] rounded-[var(--radius)] flex items-center justify-center text-[var(--primary-foreground)]">
               <Zap size={18} />
             </div>
             <div>
-              <span className="font-semibold tracking-tight text-sm block leading-none">GridGuard AI</span>
-              <span className="text-[10px] font-mono text-[var(--muted-foreground)] uppercase tracking-widest">RBAC Access</span>
+              <span className="font-[family-name:var(--font-heading)] font-semibold tracking-tight text-base block leading-none">GridGuard AI</span>
+              <span className="text-[10px] font-mono text-[var(--muted-foreground)] uppercase tracking-widest mt-1 block">RBAC Access</span>
             </div>
           </Link>
-          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--green)] bg-[var(--green-bg)] border border-[var(--green-border)] px-2.5 py-1 rounded-md">
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--green)] bg-[var(--green-bg)] border border-[var(--green-border)] px-2.5 py-1 rounded-[var(--radius)]">
             <KeyRound size={12} /> AES-256-GCM E2EE
           </span>
         </div>
 
         <div>
-          <h1 className="font-sans text-2xl font-semibold text-[var(--foreground)]">Operator Sign In</h1>
+          <h1 className="font-[family-name:var(--font-heading)] text-2xl font-medium text-[var(--foreground)]">Operator Sign In</h1>
           <p className="text-xs text-[var(--muted-foreground)] mt-1">
             Sign in to access <span className="font-mono text-[var(--primary)]">{nextPath}</span>. Sessions are ECDH/AES-256-GCM encrypted and terminate automatically when you close the website.
           </p>
@@ -101,7 +101,7 @@ export default function LoginPage() {
                 setPassword('GridGuard@2026')
                 setError(null)
               }}
-              className={`px-2.5 py-2 rounded-lg text-xs font-medium border transition-colors ${
+              className={`px-2.5 py-2 rounded-[var(--radius)] text-xs font-semibold border transition-colors ${
                 email === p.email
                   ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
                   : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--muted)]'
@@ -113,7 +113,7 @@ export default function LoginPage() {
         </div>
 
         {error && (
-          <div className="p-3 rounded-lg bg-[var(--red-bg)] border border-[var(--red-border)] text-[var(--red-text)] text-xs">
+          <div className="p-3 rounded-[var(--radius)] bg-[var(--red-bg)] border border-[var(--red-border)] text-[var(--red-text)] text-xs">
             {error}
           </div>
         )}
@@ -129,7 +129,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-sm focus:outline-none focus:border-[var(--primary)]"
+              className="w-full px-4 py-3 rounded-[var(--radius)] bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-sm focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
 
@@ -143,14 +143,14 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-sm focus:outline-none focus:border-[var(--primary)]"
+              className="w-full px-4 py-3 rounded-[var(--radius)] bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-sm focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-medium py-3.5 rounded-lg text-sm transition-all disabled:opacity-50"
+            className="w-full inline-flex items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-semibold py-3.5 rounded-[var(--radius)] text-sm transition-all disabled:opacity-50"
           >
             <Lock size={15} />
             {loading ? 'Encrypting & Signing In...' : 'Sign In Securely'}

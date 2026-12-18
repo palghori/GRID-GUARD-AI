@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import Link from 'next/link'
-import { IndianRupee, ShieldCheck, Flame, ArrowRight, Clock, Lock } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { fetchCurrentSession, subscribeToSessionSync } from '../../lib/authClient'
 
 function formatInrCroresOrLakhs(lakhs: number): string {
@@ -41,182 +41,109 @@ export default function RoiCalculator() {
   }, [transformers, failureRate, costPerFailureLakhs, peakAmbientC])
 
   return (
-    <section id="roi-calculator" className="py-20 px-6 max-w-6xl mx-auto font-sans">
-      <div className="flex flex-col items-center text-center gap-3 mb-12">
-        <span className="px-3.5 py-1 rounded-lg text-xs font-medium tracking-wide bg-[var(--card)] text-[var(--primary)] border border-[var(--border)]">
-          Financial Impact Estimator
-        </span>
-        <h2 className="font-sans text-3xl md:text-5xl font-semibold tracking-tight text-[var(--foreground)] max-w-3xl leading-[1.12]">
-          Calculate Your Annual Transformer Savings
-        </h2>
-        <p className="text-[var(--muted-foreground)] text-base md:text-lg max-w-2xl leading-relaxed">
-          Model how early thermal and phase-unbalance intervention reduces Distribution Transformer burnouts across your circle or industrial park.
-        </p>
-      </div>
+    <section id="roi-calculator" className="gg-wrap pt-20 pb-8">
+      <div className="gg-roi p-8 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        {/* Left: Heading & Sliders */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="space-y-2">
+            <p className="text-[12px] uppercase tracking-[0.1em] font-semibold text-[#E3D5BF]">
+              Financial Impact Estimator
+            </p>
+            <h2 className="t-h2 text-[var(--cream)]">
+              Annual transformer savings
+            </h2>
+            <p className="text-sm text-[#E3D5BF] max-w-xl">
+              Model CapEx &amp; SAIDI savings across your distribution circle using transformer count, failure rate, replacement cost, and peak summer ambient temperature.
+            </p>
+          </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Controls Card */}
-        <div className="lg:col-span-7 bg-[var(--card)]/75 border border-[var(--border)] rounded-xl p-6 md:p-9 flex flex-col justify-between gap-7">
-          <div className="space-y-6">
-            <div>
-              <div className="flex justify-between items-center mb-2">
-                <label htmlFor="dt-count" className="text-sm font-medium text-[var(--foreground)]">
-                  Monitored Distribution Transformers (11kV / 33kV)
-                </label>
-                <span className="text-xs font-mono font-semibold text-[var(--primary-foreground)] bg-[var(--primary)] px-3 py-1 rounded-lg">
-                  {transformers.toLocaleString('en-IN')} DTs
-                </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
+            <label className="block space-y-1.5">
+              <div className="flex justify-between text-xs text-[#E3D5BF]">
+                <span>Transformers</span>
+                <strong className="t-num text-[var(--cream)]">{transformers} DTs</strong>
               </div>
               <input
-                id="dt-count"
                 type="range"
                 min={25}
-                max={2500}
+                max={2000}
                 step={25}
                 value={transformers}
                 onChange={(e) => setTransformers(Number(e.target.value))}
-                className="w-full accent-[var(--primary)] cursor-pointer"
+                className="w-full accent-[var(--cream)] cursor-pointer"
               />
-              <div className="flex justify-between text-xs text-[var(--muted-foreground)] mt-1 font-mono">
-                <span>25 (Industrial Park)</span>
-                <span>2,500 (DISCOM Circle)</span>
-              </div>
-            </div>
+            </label>
 
-            <div>
-              <div className="flex justify-between items-center mb-2">
-                <label htmlFor="failure-rate" className="text-sm font-medium text-[var(--foreground)]">
-                  Current Annual DT Failure Rate
-                </label>
-                <span className="text-xs font-mono font-semibold text-[var(--primary-foreground)] bg-[var(--primary)] px-3 py-1 rounded-lg">
-                  {failureRate}% / yr
-                </span>
+            <label className="block space-y-1.5">
+              <div className="flex justify-between text-xs text-[#E3D5BF]">
+                <span>Annual failure rate</span>
+                <strong className="t-num text-[var(--cream)]">{failureRate}%</strong>
               </div>
               <input
-                id="failure-rate"
                 type="range"
-                min={2}
-                max={20}
+                min={3}
+                max={25}
                 step={1}
                 value={failureRate}
                 onChange={(e) => setFailureRate(Number(e.target.value))}
-                className="w-full accent-[var(--primary)] cursor-pointer"
+                className="w-full accent-[var(--cream)] cursor-pointer"
               />
-              <div className="flex justify-between text-xs text-[var(--muted-foreground)] mt-1 font-mono">
-                <span>2% (Urban / Modern)</span>
-                <span>20% (High-Stress Rural)</span>
-              </div>
-            </div>
+            </label>
 
-            <div>
-              <div className="flex justify-between items-center mb-2">
-                <label htmlFor="failure-cost" className="text-sm font-medium text-[var(--foreground)]">
-                  Avg. Replacement + Downtime Cost per Failure
-                </label>
-                <span className="text-xs font-mono font-semibold text-[var(--primary-foreground)] bg-[var(--primary)] px-3 py-1 rounded-lg">
-                  ₹{costPerFailureLakhs.toFixed(1)} Lakhs
-                </span>
+            <label className="block space-y-1.5">
+              <div className="flex justify-between text-xs text-[#E3D5BF]">
+                <span>Replacement cost</span>
+                <strong className="t-num text-[var(--cream)]">₹{costPerFailureLakhs.toFixed(1)} L</strong>
               </div>
               <input
-                id="failure-cost"
                 type="range"
                 min={4}
                 max={25}
                 step={0.5}
                 value={costPerFailureLakhs}
                 onChange={(e) => setCostPerFailureLakhs(Number(e.target.value))}
-                className="w-full accent-[var(--primary)] cursor-pointer"
+                className="w-full accent-[var(--cream)] cursor-pointer"
               />
-              <div className="flex justify-between text-xs text-[var(--muted-foreground)] mt-1 font-mono">
-                <span>₹4.0 L (100 kVA)</span>
-                <span>₹25.0 L (1 MVA+ / Industrial)</span>
-              </div>
-            </div>
+            </label>
 
-            <div>
-              <div className="flex justify-between items-center mb-2">
-                <label htmlFor="ambient-temp" className="text-sm font-medium text-[var(--foreground)]">
-                  Peak Summer Ambient Temperature
-                </label>
-                <span className="text-xs font-mono font-semibold text-[var(--primary-foreground)] bg-[var(--primary)] px-3 py-1 rounded-lg">
-                  {peakAmbientC}°C
-                </span>
+            <label className="block space-y-1.5">
+              <div className="flex justify-between text-xs text-[#E3D5BF]">
+                <span>Peak summer ambient</span>
+                <strong className="t-num text-[var(--cream)]">{peakAmbientC}°C</strong>
               </div>
               <input
-                id="ambient-temp"
                 type="range"
                 min={34}
-                max={49}
+                max={50}
                 step={1}
                 value={peakAmbientC}
                 onChange={(e) => setPeakAmbientC(Number(e.target.value))}
-                className="w-full accent-[var(--primary)] cursor-pointer"
+                className="w-full accent-[var(--cream)] cursor-pointer"
               />
-              <div className="flex justify-between text-xs text-[var(--muted-foreground)] mt-1 font-mono">
-                <span>34°C (Moderate)</span>
-                <span>49°C (Severe Heatwave)</span>
-              </div>
-            </div>
+            </label>
           </div>
-
-          <p className="text-xs text-[var(--muted-foreground)] border-t border-[var(--border)] pt-4">
-            * Planning estimate assuming {metrics.reductionPct}% preventable thermal/unbalance failures when 48–72h early warnings trigger surgical phase balancing.
-          </p>
         </div>
 
-        {/* Output Card — Deep Burgundy Editorial Contrast */}
-        <div className="lg:col-span-5 rounded-xl p-7 md:p-9 bg-[var(--primary)] text-[var(--primary-foreground)] flex flex-col justify-between gap-6 shadow-xl">
+        {/* Right: Hero Big Savings Number */}
+        <div className="lg:col-span-5 lg:border-l lg:border-[#6B4630] lg:pl-10 space-y-5">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-widest text-[#e7cfc8]">
-              <IndianRupee size={13} /> Estimated Annual Value
-            </div>
-            <div className="font-sans text-4xl md:text-5xl font-bold tracking-tight text-white mt-2 mb-1">
+            <p className="text-xs uppercase tracking-[0.08em] text-[#E3D5BF]">
+              Estimated annual value
+            </p>
+            <div className="gg-big t-num mt-2">
               {formatInrCroresOrLakhs(metrics.annualSavingsLakhs)}
             </div>
-            <div className="text-sm text-[#dfd2ce]">
-              Projected annual CapEx &amp; outage cost avoided
-            </div>
-
-            <div className="grid grid-cols-2 gap-3.5 mt-7">
-              <div className="p-4 rounded-lg bg-[var(--primary-hover)] border border-[var(--primary-deep)]">
-                <div className="flex items-center gap-1.5 text-[#f2c6a0] text-[11px] font-mono mb-1">
-                  <ShieldCheck size={13} /> PREVENTED
-                </div>
-                <div className="font-sans text-2xl font-bold text-white">
-                  {metrics.preventedBurnouts} <span className="text-xs font-normal text-[#cbb8b3]">/ yr</span>
-                </div>
-                <div className="text-[11px] text-[#baa6a0] mt-0.5">
-                  Out of ~{metrics.annualFailures} baseline
-                </div>
-              </div>
-
-              <div className="p-4 rounded-lg bg-[var(--primary-hover)] border border-[var(--primary-deep)]">
-                <div className="flex items-center gap-1.5 text-[#bfe0ea] text-[11px] font-mono mb-1">
-                  <Clock size={13} /> HOURS SAVED
-                </div>
-                <div className="font-sans text-2xl font-bold text-white">
-                  {metrics.outageHoursAvoided.toLocaleString('en-IN')} <span className="text-xs font-normal text-[#cbb8b3]">hrs</span>
-                </div>
-                <div className="text-[11px] text-[#baa6a0] mt-0.5">
-                  Direct SAIDI improvement
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 p-4 rounded-lg bg-[var(--primary-hover)]/80 border border-[var(--primary-deep)] flex items-start gap-3">
-              <Flame size={17} className="text-[#ffaa70] shrink-0 mt-0.5" />
-              <p className="text-xs text-[#e7dad6] leading-relaxed">
-                At <strong className="text-white">{peakAmbientC}°C</strong> ambient peak, winding insulation ages exponentially. Early phase balancing keeps feeders online without blackouts.
-              </p>
-            </div>
+            <p className="text-sm text-[#E3D5BF] mt-3 t-num">
+              {metrics.preventedBurnouts} failures prevented a year · {metrics.outageHoursAvoided.toLocaleString()} hours of SAIDI saved ({metrics.reductionPct}% reduction)
+            </p>
           </div>
 
           <Link
-            href={isSignedIn ? '/india-intelligence' : '/login?next=%2Findia-intelligence'}
-            className="w-full inline-flex items-center justify-center gap-2 bg-[var(--background)] hover:bg-white text-[var(--foreground)] font-semibold py-3.5 px-6 rounded-lg transition-all text-sm"
+            href={isSignedIn ? '/india-intelligence' : `/login?next=${encodeURIComponent('/india-intelligence')}`}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-[var(--radius)] bg-[var(--cream)] text-[var(--brown)] hover:bg-[var(--sand)] text-sm font-semibold transition-colors"
           >
-            {!isSignedIn && <Lock size={14} className="text-[var(--primary)]" />}
-            {isSignedIn ? 'Inspect Live India Grid AI' : 'Sign In to Inspect India Grid AI'} <ArrowRight size={16} />
+            {!isSignedIn && <Lock size={14} />}
+            {isSignedIn ? 'Open India Grid AI →' : 'Sign In to Inspect Feeders →'}
           </Link>
         </div>
       </div>
