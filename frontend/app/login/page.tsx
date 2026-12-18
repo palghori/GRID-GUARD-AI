@@ -26,6 +26,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [nextPath, setNextPath] = useState('/dashboard')
+  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking')
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -36,7 +37,9 @@ export default function LoginPage() {
     fetchCurrentSession().then((res) => {
       if (res?.user) router.replace(safeNext)
     })
-    fetch(`${API_BASE}/api/health`, { credentials: 'include' }).catch(() => {})
+    fetch(`${API_BASE}/api/health`, { credentials: 'include' })
+      .then((r) => setBackendStatus(r.ok ? 'online' : 'offline'))
+      .catch(() => setBackendStatus('offline'))
 
     return subscribeToSessionSync((ev) => {
       if (ev.type === 'SIGNED_IN' && ev.user) {
@@ -51,16 +54,29 @@ export default function LoginPage() {
     setLoading(true)
     try {
       const res = await encryptedPost('/api/auth/login', { email, password })
-      const json = await res.json()
+      const json = await res.json().catch(() => null)
       if (!res.ok) {
-        setError(json.error || 'Authentication failed')
+        if (res.status >= 500) {
+          setError(`Authentication server returned HTTP ${res.status} (${API_BASE}). Verify your Render backend service is deployed and running.`)
+        } else {
+          setError(json?.error || 'Authentication failed')
+        }
+        return
+      }
+      if (!json?.user) {
+        setError('Invalid response from authentication server.')
         return
       }
       markWebsiteActive()
       broadcastSessionChange('SIGNED_IN', json.user)
       router.push(nextPath)
-    } catch {
-      setError(`Unable to reach authentication server (${API_BASE}). If Render is waking from sleep, wait 20 seconds and try again.`)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : ''
+      if (msg.includes('public key')) {
+        setError(`Authentication server (${API_BASE}) is currently offline or still deploying. Please check your Render dashboard.`)
+      } else {
+        setError(`Unable to reach authentication server (${API_BASE}). If Render is waking from sleep, wait 20 seconds and try again.`)
+      }
     } finally {
       setLoading(false)
     }
@@ -79,8 +95,12 @@ export default function LoginPage() {
               <span className="text-[10px] font-mono text-[var(--muted-foreground)] uppercase tracking-widest mt-1 block">RBAC Access</span>
             </div>
           </Link>
-          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--green)] bg-[var(--green-bg)] border border-[var(--green-border)] px-2.5 py-1 rounded-[var(--radius)]">
-            <KeyRound size={12} /> AES-256-GCM E2EE
+          <span className={`inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-[var(--radius)] border ${
+            backendStatus === 'offline'
+              ? 'text-[var(--red-text)] bg-[var(--red-bg)] border-[var(--red-border)]'
+              : 'text-[var(--green)] bg-[var(--green-bg)] border-[var(--green-border)]'
+          }`}>
+            <KeyRound size={12} /> {backendStatus === 'offline' ? 'Backend Offline (502)' : 'AES-256-GCM E2EE'}
           </span>
         </div>
 
