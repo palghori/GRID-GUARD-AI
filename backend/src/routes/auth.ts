@@ -96,31 +96,39 @@ function extractToken(req: Request): string {
   return authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
 }
 
+function getCookieSecurity(req: Request) {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
+  const origin = String(req.headers.origin || '');
+  const isCrossSite = Boolean(origin && !origin.includes('localhost') && !origin.includes('127.0.0.1'));
+  const sameSite = isHttps && (process.env.NODE_ENV === 'production' || isCrossSite) ? 'SameSite=None' : 'SameSite=Lax';
+  return { isHttps, sameSite };
+}
+
 function setSessionCookie(res: Response, req: Request, token: string): void {
-  const isProd = process.env.NODE_ENV === 'production';
-  const isSecure = isProd || req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const { isHttps, sameSite } = getCookieSecurity(req);
   // Omit Max-Age / Expires so the browser treats this as an ephemeral session cookie
-  // Cross-site Cloudflare -> Railway requires SameSite=None; Secure in production
+  // Cross-site Cloudflare -> Render requires SameSite=None; Secure in production
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'HttpOnly',
-    isProd ? 'SameSite=None' : 'SameSite=Lax',
+    sameSite,
     'Path=/',
   ];
-  if (isSecure) parts.push('Secure');
+  if (isHttps) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
-function clearSessionCookie(res: Response): void {
-  const isProd = process.env.NODE_ENV === 'production';
+function clearSessionCookie(res: Response, req?: Request): void {
+  const isHttps = req ? (req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production') : process.env.NODE_ENV === 'production';
+  const sameSite = isHttps ? 'SameSite=None' : 'SameSite=Lax';
   const parts = [
     `${SESSION_COOKIE_NAME}=`,
     'HttpOnly',
-    isProd ? 'SameSite=None' : 'SameSite=Lax',
+    sameSite,
     'Path=/',
     'Max-Age=0',
   ];
-  if (isProd) parts.push('Secure');
+  if (isHttps) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
@@ -187,7 +195,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = extractToken(req);
   const sessionUser = token ? verifyToken(token) : null;
   if (!sessionUser) {
-    clearSessionCookie(res);
+    clearSessionCookie(res, req);
     return res.status(401).json({ error: 'Active authenticated session required. Sign in at /login.' });
   }
   (req as any).user = sessionUser;
@@ -199,7 +207,7 @@ export function requireRole(allowedRoles: UserRole[]) {
     const token = extractToken(req);
     const user = token ? verifyToken(token) : null;
     if (!user) {
-      clearSessionCookie(res);
+      clearSessionCookie(res, req);
       return res.status(401).json({ error: 'Authentication required. Sign in at /login.' });
     }
     if (!allowedRoles.includes(user.role)) {
@@ -275,7 +283,7 @@ authRouter.get('/me', (req, res) => {
   const token = extractToken(req);
   const user = token ? verifyToken(token) : null;
   if (!user) {
-    clearSessionCookie(res);
+    clearSessionCookie(res, req);
     return res.status(401).json({ error: 'Invalid, revoked, or expired session.' });
   }
   const db = getDb();
@@ -331,7 +339,7 @@ authRouter.post('/logout', (req, res) => {
     );
     logSecurityEvent(user.id, 'LOGOUT', { session_id: user.sid });
   }
-  clearSessionCookie(res);
+  clearSessionCookie(res, req);
   return res.json({ status: 'logged_out' });
 });
 
@@ -376,7 +384,7 @@ authRouter.post('/logout-all', requireAuth, (req, res) => {
   const result = db
     .prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
     .run(now, currentUser.id);
-  clearSessionCookie(res);
+  clearSessionCookie(res, req);
   logSecurityEvent(currentUser.id, 'LOGOUT_ALL', { revoked_count: result.changes });
   return res.json({ status: 'logged_out_all', revoked_count: result.changes });
 });
@@ -397,7 +405,7 @@ authRouter.delete('/sessions/:sessionId', requireAuth, (req, res) => {
     targetId
   );
   if (targetId === currentUser.sid) {
-    clearSessionCookie(res);
+    clearSessionCookie(res, req);
   }
   logSecurityEvent(currentUser.id, 'REVOKE_SESSION', { revoked_session_id: targetId });
   return res.json({ status: 'revoked', session_id: targetId });

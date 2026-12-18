@@ -77,13 +77,21 @@ export function parseCookies(cookieHeader?: string): Record<string, string> {
   return out;
 }
 
+export function isAllowedOrigin(origin: string | undefined, allowedOrigins: string[]): boolean {
+  if (!origin) return true;
+  const normalized = origin.replace(/\/$/, '');
+  if (allowedOrigins.includes(normalized)) return true;
+  if (/^https:\/\/([a-z0-9-]+\.)?grid-guard-ai\.pages\.dev$/i.test(normalized)) return true;
+  return false;
+}
+
 export function enforceCsrfOrigin(allowedOrigins: string[]) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       return next();
     }
     const origin = req.headers.origin;
-    if (origin && !allowedOrigins.includes(origin)) {
+    if (origin && !isAllowedOrigin(origin, allowedOrigins)) {
       return res.status(403).json({ error: 'Cross-origin mutation rejected by CSRF policy.' });
     }
     return next();

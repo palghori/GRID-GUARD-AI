@@ -27,6 +27,7 @@ import {
   decryptEncryptedBody,
   enforceCsrfOrigin,
   getE2eePublicKeyInfo,
+  isAllowedOrigin,
 } from './middleware/security';
 
 dotenv.config();
@@ -35,9 +36,19 @@ const app = express();
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 4000;
 
-const allowedOrigins = process.env.FRONTEND_URL
-  ? [process.env.FRONTEND_URL]
-  : ['http://localhost:3000', 'http://localhost:3005'];
+const configuredOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set([
+    ...configuredOrigins,
+    'https://grid-guard-ai.pages.dev',
+    'http://localhost:3000',
+    'http://localhost:3005',
+  ])
+);
 
 // ─── Security Middleware ─────────────────────────────────────────────
 app.disable('x-powered-by');
@@ -57,7 +68,13 @@ app.use(
 );
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin, allowedOrigins)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization', 'X-GG-Encrypted'],
   })
