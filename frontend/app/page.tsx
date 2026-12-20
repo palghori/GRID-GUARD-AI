@@ -441,55 +441,63 @@ export default function LandingPage() {
                     </span>
                   </Link>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-3 min-w-0">
                     {/* Thermal Alert Card */}
-                    <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E7DDD0] p-3 flex items-end justify-between gap-2 transition-colors duration-200 hover:border-[#D4C3AF]">
-                      <div>
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5E4738]">
-                          <Thermometer size={12} className="text-[#DC2626]" />
-                          Thermal Alert
-                        </div>
-                        <div className="font-[family-name:var(--font-heading)] text-[22px] font-bold leading-tight text-[#B91C1C] mt-1 t-num">
-                          {activePreview.thermalTemp}
-                        </div>
-                        <div className="text-[10px] text-[#867568] truncate">{activePreview.thermalAsset}</div>
+                    <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E7DDD0] p-3 min-w-0 overflow-hidden flex flex-col justify-between gap-2 transition-colors duration-200 hover:border-[#D4C3AF]">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5E4738] min-w-0">
+                        <Thermometer size={12} className="text-[#DC2626] shrink-0" />
+                        <span className="truncate whitespace-nowrap">Thermal Alert</span>
                       </div>
-                      <svg viewBox="0 0 60 28" className="w-14 h-7 shrink-0" aria-hidden="true">
-                        <path
-                          key={activePreview.id}
-                          d={activePreview.sparkPath}
-                          fill="none"
-                          stroke="#DC2626"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          pathLength={100}
-                          strokeDasharray={100}
-                          strokeDashoffset={previewReady ? 0 : 100}
-                          className="gg-spark-path"
-                        />
-                      </svg>
+                      <div className="flex items-end justify-between gap-2 min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-[family-name:var(--font-heading)] text-[21px] font-bold leading-none text-[#B91C1C] t-num">
+                            {activePreview.thermalTemp}
+                          </div>
+                          <div className="text-[10px] text-[#867568] truncate mt-1">
+                            {activePreview.thermalAsset}
+                          </div>
+                        </div>
+                        <svg viewBox="0 0 60 28" className="w-11 h-6 shrink-0" aria-hidden="true">
+                          <path
+                            key={activePreview.id}
+                            d={activePreview.sparkPath}
+                            fill="none"
+                            stroke="#DC2626"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            pathLength={100}
+                            strokeDasharray={100}
+                            strokeDashoffset={previewReady ? 0 : 100}
+                            className="gg-spark-path"
+                          />
+                        </svg>
+                      </div>
                     </div>
 
                     {/* AT&C Intelligence Card */}
-                    <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E7DDD0] p-3 flex items-end justify-between gap-2 transition-colors duration-200 hover:border-[#D4C3AF]">
-                      <div>
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5E4738]">
-                          <Shield size={12} className="text-[#3B2114]" />
-                          AT&amp;C Intelligence
-                        </div>
-                        <div className="font-[family-name:var(--font-heading)] text-[22px] font-bold leading-tight text-[#3B2114] mt-1 t-num">
-                          {activePreview.atcScore}
-                        </div>
-                        <div className="text-[10px] text-[#867568] truncate">{activePreview.atcStatus}</div>
+                    <div className="rounded-[12px] bg-[#FFFFFF] border border-[#E7DDD0] p-3 min-w-0 overflow-hidden flex flex-col justify-between gap-2 transition-colors duration-200 hover:border-[#D4C3AF]">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5E4738] min-w-0">
+                        <Shield size={12} className="text-[#3B2114] shrink-0" />
+                        <span className="truncate whitespace-nowrap">AT&amp;C Intelligence</span>
                       </div>
-                      <div className="flex items-end gap-1 h-7 shrink-0" aria-hidden="true">
-                        {activePreview.atcBars.map((h, i) => (
-                          <span
-                            key={i}
-                            className="gg-atc-bar w-1.5 rounded-t bg-[#7B4B2A]/80"
-                            style={{ height: previewReady ? `${h}%` : '8%' }}
-                          />
-                        ))}
+                      <div className="flex items-end justify-between gap-2 min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-[family-name:var(--font-heading)] text-[21px] font-bold leading-none text-[#3B2114] t-num">
+                            {activePreview.atcScore}
+                          </div>
+                          <div className="text-[10px] text-[#867568] truncate mt-1">
+                            {activePreview.atcStatus}
+                          </div>
+                        </div>
+                        <div className="flex items-end gap-[3px] h-6 shrink-0" aria-hidden="true">
+                          {activePreview.atcBars.map((h, i) => (
+                            <span
+                              key={i}
+                              className="gg-atc-bar w-[4px] rounded-t bg-[#7B4B2A]/85"
+                              style={{ height: previewReady ? `${h}%` : '8%' }}
+                            />
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
