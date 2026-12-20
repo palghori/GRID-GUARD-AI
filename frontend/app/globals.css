@@ -2157,6 +2157,105 @@ button:hover > .gg-arrow,
   }
 }
 
+/* ── Futuristic Grid Topology Mesh (Dashboard) ── */
+.topo-viewport {
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid #3d2c22;
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 44%, rgba(220, 106, 47, 0.12), transparent 72%),
+    linear-gradient(155deg, #241a15 0%, #17100c 55%, #110b08 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 224, 0.08),
+    inset 0 0 48px rgba(0, 0, 0, 0.45),
+    0 12px 30px -18px rgba(30, 20, 14, 0.55);
+  overflow: hidden;
+}
+
+.topo-grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(232, 210, 186, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(232, 210, 186, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 46%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 46%, #000 35%, transparent 100%);
+  pointer-events: none;
+}
+
+.topo-dot-matrix {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(232, 210, 186, 0.14) 0.75px, transparent 0.75px);
+  background-size: 16px 16px;
+  opacity: 0.45;
+  mask-image: radial-gradient(circle at 50% 46%, #000 20%, transparent 82%);
+  -webkit-mask-image: radial-gradient(circle at 50% 46%, #000 20%, transparent 82%);
+  pointer-events: none;
+}
+
+@keyframes ggFlowDash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.topo-flow-line {
+  animation: ggFlowDash 2.2s linear infinite;
+}
+
+@keyframes ggNodePulse {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+.topo-ping-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ggNodePulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes ggLiveBeacon {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55);
+  }
+  50% {
+    opacity: 0.78;
+    box-shadow: 0 0 0 5px rgba(34, 197, 94, 0);
+  }
+}
+
+.topo-live-dot {
+  animation: ggLiveBeacon 2.2s ease-in-out infinite;
+}
+
+.topo-node-v2 {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 220ms var(--ease-gg);
+}
+
+.topo-node-v2 .topo-reticle {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 220ms var(--ease-gg), stroke-opacity 220ms var(--ease-gg);
+}
+
+.topo-node-v2:hover .topo-reticle,
+.topo-node-v2:focus-visible .topo-reticle,
+.topo-node-v2[data-active='true'] .topo-reticle {
+  transform: scale(1.16);
+}
+
 @media (max-width: 760px) {
   :root {
     --reveal-y: 10px;

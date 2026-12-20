@@ -204,6 +204,9 @@ export default function Page() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'probability' | 'health'>('probability')
   const [chartView, setChartView] = useState<'regions' | 'top'>('regions')
+  const [topoMode, setTopoMode] = useState<'topology' | 'phase'>('topology')
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null)
   const [showSimulation, setShowSimulation] = useState(false)
   const [scenario, setScenario] = useState('Current conditions')
   const [activeScenario, setActiveScenario] = useState('Current conditions')
@@ -322,6 +325,137 @@ export default function Page() {
     () => Math.max(1, ...regionalBars.map((b) => b.pct)),
     [regionalBars]
   )
+
+  const topologyData = useMemo(() => {
+    const coords: Array<{ x: number; y: number; labelPos: 'top' | 'bottom' }> = [
+      { x: 112, y: 128, labelPos: 'top' },
+      { x: 242, y: 92, labelPos: 'top' },
+      { x: 378, y: 108, labelPos: 'top' },
+      { x: 492, y: 140, labelPos: 'top' },
+      { x: 152, y: 214, labelPos: 'bottom' },
+      { x: 298, y: 184, labelPos: 'bottom' },
+      { x: 428, y: 218, labelPos: 'bottom' },
+      { x: 522, y: 204, labelPos: 'bottom' },
+    ]
+
+    const grouped = new Map<
+      string,
+      {
+        name: string
+        count: number
+        healthSum: number
+        probSum: number
+        customers: number
+        criticalCount: number
+        elevatedCount: number
+        topAssetId: string
+        topProb: number
+      }
+    >()
+
+    for (const a of simulatedAssets) {
+      const regionKey = (a.region || 'Central').trim() || 'Central'
+      const prev = grouped.get(regionKey) || {
+        name: regionKey,
+        count: 0,
+        healthSum: 0,
+        probSum: 0,
+        customers: 0,
+        criticalCount: 0,
+        elevatedCount: 0,
+        topAssetId: a.asset_id,
+        topProb: -1,
+      }
+      const prob = a.failure_probability || 0
+      const health = a.health_score || 0
+      const isCrit =
+        health < 40 || a.risk_band?.toUpperCase() === 'CRITICAL' || a.risk_band?.toUpperCase() === 'HIGH'
+      const isElev = !isCrit && (health < 65 || a.risk_band?.toUpperCase() === 'MEDIUM')
+
+      grouped.set(regionKey, {
+        name: regionKey,
+        count: prev.count + 1,
+        healthSum: prev.healthSum + health,
+        probSum: prev.probSum + prob,
+        customers: prev.customers + (a.customers_served || 0),
+        criticalCount: prev.criticalCount + (isCrit ? 1 : 0),
+        elevatedCount: prev.elevatedCount + (isElev ? 1 : 0),
+        topAssetId: prob > prev.topProb ? a.asset_id : prev.topAssetId,
+        topProb: Math.max(prev.topProb, prob),
+      })
+    }
+
+    const sortedRegions = Array.from(grouped.values())
+      .sort((a, b) => b.probSum / Math.max(1, b.count) - a.probSum / Math.max(1, a.count))
+      .slice(0, coords.length)
+
+    const nodes = sortedRegions.map((r, idx) => {
+      const pos = coords[idx]
+      const avgHealth = Math.round(r.healthSum / Math.max(1, r.count))
+      const avgProb = Math.round((r.probSum / Math.max(1, r.count)) * 100)
+      const tone: 'red' | 'amber' | 'green' =
+        r.criticalCount > 0 || avgHealth < 45
+          ? 'red'
+          : r.elevatedCount > 0 || avgHealth < 68
+          ? 'amber'
+          : 'green'
+      const shortName = r.name.split(/[\s-]+/)[0]
+      return {
+        id: r.name,
+        shortName,
+        x: pos.x,
+        y: pos.y,
+        labelPos: pos.labelPos,
+        count: r.count,
+        avgHealth,
+        avgProb,
+        customers: r.customers,
+        criticalCount: r.criticalCount,
+        elevatedCount: r.elevatedCount,
+        tone,
+        topAssetId: r.topAssetId,
+      }
+    })
+
+    const edgePairs: Array<[number, number]> = [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [0, 4],
+      [1, 5],
+      [2, 5],
+      [2, 6],
+      [3, 6],
+      [3, 7],
+      [4, 5],
+      [5, 6],
+      [6, 7],
+    ]
+
+    const phaseVars = ['var(--phase-r)', 'var(--phase-y)', 'var(--phase-b)']
+    const toneWeight = { green: 0, amber: 1, red: 2 } as const
+    const toneColor = { green: '#22C55E', amber: '#F59E0B', red: '#EF4444' } as const
+
+    const edges = edgePairs
+      .filter(([a, b]) => a < nodes.length && b < nodes.length)
+      .map(([a, b], idx) => {
+        const from = nodes[a]
+        const to = nodes[b]
+        const worst = toneWeight[from.tone] >= toneWeight[to.tone] ? from.tone : to.tone
+        return {
+          id: `${from.id}-${to.id}`,
+          from,
+          to,
+          riskColor: toneColor[worst],
+          phaseColor: phaseVars[idx % 3],
+          phaseLabel: idx % 3 === 0 ? 'R' : idx % 3 === 1 ? 'Y' : 'B',
+        }
+      })
+
+    const criticalNodes = nodes.filter((n) => n.tone === 'red').length
+    const defaultNodeId = nodes[0]?.id ?? null
+    return { nodes, edges, criticalNodes, defaultNodeId }
+  }, [simulatedAssets])
 
   const scenarioDelta = scenario === 'Heatwave + 48h' ? 16 : scenario === 'Storm front' ? 11 : 0
   const appliedDelta = activeScenario === 'Heatwave + 48h' ? 16 : activeScenario === 'Storm front' ? 11 : 0
@@ -750,70 +884,380 @@ export default function Page() {
           <div className="dashboard-grid">
             <Panel
               title="Grid topology"
-              eyebrow="2D FALLBACK VIEW"
+              eyebrow="SUBSTATION MESH"
               action={
-                <Link href="/grid" className="text-xs font-semibold text-[#C2501B] no-underline flex items-center gap-1">
-                  Open 3D Twin <MoreHorizontal size={13} />
-                </Link>
+                <div className="flex items-center gap-2 flex-wrap justify-end">
+                  <div className="flex items-center p-0.5 rounded-full bg-[#F3EFE9] border border-[#E8E2D8]">
+                    <button
+                      type="button"
+                      onClick={() => setTopoMode('topology')}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                        topoMode === 'topology'
+                          ? 'bg-white text-[#1E1916] shadow-xs'
+                          : 'text-[#756B63] hover:text-[#1E1916]'
+                      }`}
+                    >
+                      Topology
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTopoMode('phase')}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                        topoMode === 'phase'
+                          ? 'bg-white text-[#1E1916] shadow-xs'
+                          : 'text-[#756B63] hover:text-[#1E1916]'
+                      }`}
+                    >
+                      Load Flow
+                    </button>
+                  </div>
+                  <Link
+                    href="/grid"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2501B] hover:text-[#9A3C12] no-underline transition-colors whitespace-nowrap"
+                  >
+                    3D Twin <ArrowUpRight size={13} />
+                  </Link>
+                </div>
               }
             >
-              <div className="topology-legend">
-                <span>
-                  <i className="legend-dot green" /> Healthy
-                </span>
-                <span>
-                  <i className="legend-dot amber" /> At risk
-                </span>
-                <span>
-                  <i className="legend-dot red" /> Critical
-                </span>
-              </div>
-              <div className="topology">
-                <svg viewBox="0 0 540 290" role="img" aria-label="Synthetic grid topology">
-                  <path
-                    d="M52 222 L140 166 L232 212 L320 142 L430 198 L495 110 M140 166 L172 76 L320 142 M232 212 L260 266 L430 198 M320 142 L355 55 L495 110"
-                    fill="none"
-                    stroke="#C7B9A6"
-                    strokeWidth="2.2"
-                  />
-                  <path
-                    d="M52 222 L140 166 L232 212 L320 142 L430 198 L495 110"
-                    fill="none"
-                    stroke="#947D6D"
-                    strokeWidth="1.2"
-                    strokeDasharray="5 6"
-                  />
-                  {[
-                    [52, 222, 'green', 'North'],
-                    [140, 166, 'red', 'Valley'],
-                    [232, 212, 'amber', 'South'],
-                    [320, 142, 'amber', 'East'],
-                    [430, 198, 'green', 'Cedar'],
-                    [495, 110, 'green', 'West'],
-                    [172, 76, 'green', 'Ridge'],
-                    [260, 266, 'green', 'Lake'],
-                    [355, 55, 'green', 'Pine'],
-                  ].map(([x, y, t, label]) => (
-                    <g key={label as string} className="topo-node">
-                      <circle
-                        cx={x as number}
-                        cy={y as number}
-                        r="10"
-                        fill="#FFFFFF"
-                        stroke={`var(--${t})`}
-                        strokeWidth="2"
-                      />
-                      <circle cx={x as number} cy={y as number} r="4" fill={`var(--${t})`} />
-                      <text x={(x as number) + 14} y={(y as number) + 4}>
-                        {label as string}
-                      </text>
-                    </g>
-                  ))}
-                </svg>
-                <div className="topology-note">
-                  <Network size={15} /> Topology rendering · Live substation mesh
-                </div>
-              </div>
+              {(() => {
+                const { nodes, edges, defaultNodeId } = topologyData
+                const activeId = hoveredNodeId ?? selectedNodeId ?? defaultNodeId
+                const activeNode = nodes.find((n) => n.id === activeId) ?? nodes[0] ?? null
+                const statusColor = (tone: 'red' | 'amber' | 'green') =>
+                  tone === 'red' ? '#EF4444' : tone === 'amber' ? '#F59E0B' : '#22C55E'
+                const statusLabel = (tone: 'red' | 'amber' | 'green') =>
+                  tone === 'red' ? 'Critical' : tone === 'amber' ? 'At Risk' : 'Healthy'
+                const statusBadgeStyle = (tone: 'red' | 'amber' | 'green') =>
+                  tone === 'red'
+                    ? 'bg-[#EF4444]/18 text-[#FCA5A5] border-[#EF4444]/35'
+                    : tone === 'amber'
+                    ? 'bg-[#F59E0B]/18 text-[#FCD34D] border-[#F59E0B]/35'
+                    : 'bg-[#22C55E]/16 text-[#86EFAC] border-[#22C55E]/35'
+
+                return (
+                  <div className="topo-viewport">
+                    <div className="topo-grid-bg" aria-hidden="true" />
+                    <div className="topo-dot-matrix" aria-hidden="true" />
+
+                    {/* Top Tactical HUD Bar */}
+                    <div className="relative z-10 flex items-center justify-between gap-2 flex-wrap px-3.5 pt-3.5 pb-1">
+                      <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#1B130F]/80 backdrop-blur-md border border-[#E8D2BA]/15 text-[11px] font-medium text-[#F5ECE1]">
+                        <span className="topo-live-dot w-2 h-2 rounded-full bg-[#22C55E] shrink-0" />
+                        <span>Live Mesh</span>
+                        <span className="text-[#C7B39C]">· {nodes.length} Substations</span>
+                      </div>
+
+                      {topoMode === 'topology' ? (
+                        <div className="inline-flex items-center gap-3 px-2.5 py-1 rounded-full bg-[#1B130F]/75 backdrop-blur-md border border-[#E8D2BA]/12 text-[10.5px] font-medium text-[#D8C7B4]">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" /> Healthy
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" /> At risk
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444]" /> Critical
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-3 px-2.5 py-1 rounded-full bg-[#1B130F]/75 backdrop-blur-md border border-[#E8D2BA]/12 text-[10.5px] font-medium text-[#D8C7B4]">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="w-2 h-1 rounded-full bg-[var(--phase-r)]" /> R Phase
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="w-2 h-1 rounded-full bg-[var(--phase-y)]" /> Y Phase
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="w-2 h-1 rounded-full bg-[var(--phase-b)]" /> B Phase
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {nodes.length === 0 ? (
+                      <div className="relative z-10 flex flex-col items-center justify-center py-20 px-6 text-center">
+                        <Network size={22} className="text-[#B18A63] mb-2" />
+                        <p className="text-sm font-medium text-[#F5ECE1]">No substation telemetry loaded</p>
+                        <p className="text-xs text-[#A89583] mt-1">
+                          Connect a feeder dataset or switch scenario to render live mesh links.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        {/* Interactive SVG Mesh */}
+                        <div className="relative z-10 px-1 pt-0 pb-1">
+                          <svg
+                            viewBox="0 0 600 288"
+                            className="w-full h-[258px] sm:h-[272px] select-none"
+                            role="img"
+                            aria-label="Interactive substation grid topology mesh"
+                          >
+                            <defs>
+                              <filter id="topoGlow" x="-60%" y="-60%" width="220%" height="220%">
+                                <feGaussianBlur stdDeviation="4.5" result="blur" />
+                                <feMerge>
+                                  <feMergeNode in="blur" />
+                                  <feMergeNode in="SourceGraphic" />
+                                </feMerge>
+                              </filter>
+                              <radialGradient id="haloRed" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stopColor="#EF4444" stopOpacity="0.48" />
+                                <stop offset="100%" stopColor="#EF4444" stopOpacity="0" />
+                              </radialGradient>
+                              <radialGradient id="haloAmber" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.38" />
+                                <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+                              </radialGradient>
+                              <radialGradient id="haloGreen" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stopColor="#22C55E" stopOpacity="0.34" />
+                                <stop offset="100%" stopColor="#22C55E" stopOpacity="0" />
+                              </radialGradient>
+                            </defs>
+
+                            {/* Subtle Polar Radar Rings & Crosshairs */}
+                            <g stroke="rgba(232, 210, 186, 0.08)" fill="none" strokeWidth="0.9">
+                              <circle cx="300" cy="148" r="64" strokeDasharray="3 5" />
+                              <circle cx="300" cy="148" r="128" />
+                              <circle cx="300" cy="148" r="198" strokeDasharray="2 7" />
+                              <line x1="60" y1="148" x2="540" y2="148" strokeOpacity="0.55" />
+                              <line x1="300" y1="22" x2="300" y2="274" strokeOpacity="0.55" />
+                            </g>
+
+                            {/* Corner Reticle Marks */}
+                            <g stroke="rgba(210, 191, 165, 0.25)" strokeWidth="1" fill="none">
+                              <path d="M22 30 V18 H34" />
+                              <path d="M566 18 H578 V30" />
+                              <path d="M22 258 V270 H34" />
+                              <path d="M566 270 H578 V258" />
+                            </g>
+
+                            {/* Feeder / Transmission Corridors */}
+                            {edges.map((edge) => {
+                              const isConnected =
+                                activeNode &&
+                                (edge.from.id === activeNode.id || edge.to.id === activeNode.id)
+                              const strokeCol = topoMode === 'phase' ? edge.phaseColor : edge.riskColor
+                              const lineOpacity = !activeNode ? 0.78 : isConnected ? 1 : 0.26
+                              const d = `M ${edge.from.x} ${edge.from.y} L ${edge.to.x} ${edge.to.y}`
+
+                              return (
+                                <g
+                                  key={edge.id}
+                                  style={{
+                                    opacity: lineOpacity,
+                                    transition: 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                  }}
+                                >
+                                  {/* Ambient glowing track */}
+                                  <path
+                                    d={d}
+                                    fill="none"
+                                    stroke={strokeCol}
+                                    strokeWidth={isConnected ? 6.5 : 4}
+                                    strokeOpacity={isConnected ? 0.24 : 0.14}
+                                    strokeLinecap="round"
+                                  />
+                                  {/* Solid core conductor */}
+                                  <path
+                                    d={d}
+                                    fill="none"
+                                    stroke={strokeCol}
+                                    strokeWidth={isConnected ? 2 : 1.3}
+                                    strokeOpacity={isConnected ? 0.85 : 0.55}
+                                    strokeLinecap="round"
+                                  />
+                                  {/* Animated energy-flow pulse */}
+                                  <path
+                                    d={d}
+                                    fill="none"
+                                    stroke="#FFF4E8"
+                                    strokeWidth={isConnected ? 1.5 : 1}
+                                    strokeOpacity={isConnected ? 0.92 : 0.5}
+                                    strokeDasharray="6 22"
+                                    strokeLinecap="round"
+                                    className="topo-flow-line"
+                                  />
+                                </g>
+                              )
+                            })}
+
+                            {/* Substation Nodes */}
+                            {nodes.map((node) => {
+                              const isActive = activeNode?.id === node.id
+                              const isDimmed =
+                                !!activeNode &&
+                                !isActive &&
+                                !edges.some(
+                                  (e) =>
+                                    (e.from.id === activeNode.id && e.to.id === node.id) ||
+                                    (e.to.id === activeNode.id && e.from.id === node.id)
+                                )
+                              const col = statusColor(node.tone)
+                              const haloId =
+                                node.tone === 'red'
+                                  ? 'url(#haloRed)'
+                                  : node.tone === 'amber'
+                                  ? 'url(#haloAmber)'
+                                  : 'url(#haloGreen)'
+                              const pillWidth = Math.max(76, node.shortName.length * 6.5 + 44)
+                              const pillX = node.x - pillWidth / 2
+                              const pillY = node.labelPos === 'top' ? node.y - 42 : node.y + 22
+
+                              return (
+                                <g
+                                  key={node.id}
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-label={`${node.id} substation: ${node.avgHealth}% health, ${node.count} assets, ${statusLabel(node.tone)}`}
+                                  data-active={isActive ? 'true' : 'false'}
+                                  className="topo-node-v2"
+                                  style={{ opacity: isDimmed ? 0.42 : 1 }}
+                                  onClick={() => setSelectedNodeId(node.id)}
+                                  onMouseEnter={() => setHoveredNodeId(node.id)}
+                                  onMouseLeave={() => setHoveredNodeId(null)}
+                                  onFocus={() => setSelectedNodeId(node.id)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault()
+                                      setSelectedNodeId(node.id)
+                                    }
+                                  }}
+                                >
+                                  {/* Ambient glow halo */}
+                                  <circle cx={node.x} cy={node.y} r={isActive ? 32 : 24} fill={haloId} />
+
+                                  {/* Expanding pulse ring ONLY on critical nodes */}
+                                  {node.tone === 'red' && (
+                                    <circle
+                                      cx={node.x}
+                                      cy={node.y}
+                                      r="13"
+                                      fill="none"
+                                      stroke={col}
+                                      strokeWidth="1.5"
+                                      className="topo-ping-ring"
+                                    />
+                                  )}
+
+                                  {/* Outer tactical reticle */}
+                                  <g className="topo-reticle">
+                                    <circle
+                                      cx={node.x}
+                                      cy={node.y}
+                                      r={isActive ? 17 : 14}
+                                      fill="none"
+                                      stroke={isActive ? '#F5ECE1' : col}
+                                      strokeOpacity={isActive ? 0.8 : 0.45}
+                                      strokeWidth={isActive ? 1.3 : 1}
+                                      strokeDasharray={isActive ? '4 3' : 'none'}
+                                    />
+                                    {/* Core obsidian node housing */}
+                                    <circle
+                                      cx={node.x}
+                                      cy={node.y}
+                                      r="9.5"
+                                      fill="#18110D"
+                                      stroke={col}
+                                      strokeWidth="2"
+                                      filter={isActive ? 'url(#topoGlow)' : undefined}
+                                    />
+                                    {/* Inner status beacon */}
+                                    <circle cx={node.x} cy={node.y} r="3.6" fill={col} />
+                                  </g>
+
+                                  {/* Frosted coordinate pill label */}
+                                  <g pointerEvents="none">
+                                    <rect
+                                      x={pillX}
+                                      y={pillY}
+                                      width={pillWidth}
+                                      height="20"
+                                      rx="10"
+                                      fill={isActive ? 'rgba(42, 30, 23, 0.96)' : 'rgba(22, 15, 11, 0.84)'}
+                                      stroke={isActive ? col : 'rgba(232, 210, 186, 0.18)'}
+                                      strokeWidth={isActive ? 1.15 : 0.8}
+                                    />
+                                    <text
+                                      x={node.x}
+                                      y={pillY + 13.5}
+                                      textAnchor="middle"
+                                      fill="#F5ECE1"
+                                      fontSize="10"
+                                      fontWeight="600"
+                                      style={{ fontFamily: 'var(--font-body)' }}
+                                    >
+                                      {node.shortName}{' '}
+                                      <tspan fill={col} fontWeight="700">
+                                        {node.avgHealth}%
+                                      </tspan>
+                                    </text>
+                                  </g>
+                                </g>
+                              )
+                            })}
+                          </svg>
+                        </div>
+
+                        {/* Floating Bottom Telemetry HUD Bar */}
+                        {activeNode && (
+                          <div className="relative z-10 mx-3 mb-3 px-3.5 py-2.5 rounded-[12px] bg-[#1F1611]/86 backdrop-blur-md border border-[#E8D2BA]/15 flex items-center justify-between gap-3 flex-wrap">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{
+                                  backgroundColor: statusColor(activeNode.tone),
+                                  boxShadow: `0 0 10px ${statusColor(activeNode.tone)}`,
+                                }}
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[12.5px] font-semibold text-[#FBF5EE] truncate">
+                                    {activeNode.id}
+                                  </span>
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold uppercase tracking-wider shrink-0 ${statusBadgeStyle(
+                                      activeNode.tone
+                                    )}`}
+                                  >
+                                    {statusLabel(activeNode.tone)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-3 mt-0.5 text-[11px] text-[#C8B5A1] flex-wrap t-num">
+                                  <span>
+                                    Health <strong className="text-[#F5ECE1]">{activeNode.avgHealth}%</strong>
+                                  </span>
+                                  <span>
+                                    Risk <strong className="text-[#F5ECE1]">{activeNode.avgProb}%</strong>
+                                  </span>
+                                  <span>
+                                    Assets <strong className="text-[#F5ECE1]">{activeNode.count}</strong>
+                                  </span>
+                                  <span>
+                                    Impact{' '}
+                                    <strong className="text-[#F5ECE1]">
+                                      {activeNode.customers >= 1000
+                                        ? `${(activeNode.customers / 1000).toFixed(1)}k`
+                                        : activeNode.customers}
+                                    </strong>
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <Link
+                              href={`/assets/${encodeURIComponent(activeNode.topAssetId)}`}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#DC6A2F] hover:bg-[#C2501B] text-white text-[11.5px] font-semibold no-underline transition-colors shrink-0"
+                            >
+                              Inspect <ArrowUpRight size={12.5} />
+                            </Link>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )
+              })()}
             </Panel>
 
             <Panel title="Alert center" eyebrow="REQUIRES ATTENTION">
