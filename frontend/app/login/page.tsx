@@ -3,7 +3,7 @@
 import { useEffect, useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Zap, Lock, ArrowRight, ShieldCheck, KeyRound } from 'lucide-react'
+import { Zap, Lock, ArrowRight, ShieldCheck } from 'lucide-react'
 import { API_BASE } from '../../lib/api'
 import { encryptedPost } from '../../lib/e2ee'
 import {
@@ -118,21 +118,30 @@ export default function LoginPage() {
               <span className="text-[10px] font-mono text-[var(--muted-foreground)] uppercase tracking-widest mt-1 block">RBAC Access</span>
             </div>
           </Link>
-          <span className={`inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-[var(--radius)] border ${
+          <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border ${
             backendStatus === 'offline'
               ? 'text-[var(--red-text)] bg-[var(--red-bg)] border-[var(--red-border)]'
               : backendStatus === 'waking' || backendStatus === 'checking'
                 ? 'text-[var(--amber-text)] bg-[var(--amber-bg)] border-[var(--amber-border)]'
-                : 'text-[var(--green)] bg-[var(--green-bg)] border-[var(--green-border)]'
+                : 'text-[var(--green-text)] bg-[var(--green-bg)] border-[var(--green-border)]'
           }`}>
-            <KeyRound size={12} />{' '}
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                backendStatus === 'offline'
+                  ? 'bg-[var(--red)]'
+                  : backendStatus === 'waking' || backendStatus === 'checking'
+                    ? 'bg-[var(--amber)]'
+                    : 'bg-[var(--green)]'
+              }`}
+              aria-hidden="true"
+            />
             {backendStatus === 'offline'
-              ? 'Backend Offline (502)'
+              ? 'Offline'
               : backendStatus === 'waking'
-                ? 'Waking Server...'
+                ? 'Waking server...'
                 : backendStatus === 'checking'
                   ? 'Connecting...'
-                  : 'AES-256-GCM E2EE'}
+                  : 'Online · Encrypted'}
           </span>
         </div>
 
