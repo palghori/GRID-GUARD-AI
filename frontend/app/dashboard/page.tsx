@@ -120,6 +120,12 @@ function SemicircularSegmentedGauge({
   label: string
   sublabel: string
 }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => setReady(true))
+    return () => window.cancelAnimationFrame(raf)
+  }, [])
+
   const totalSegments = 26
   const filledSegments = Math.round((Math.max(0, Math.min(100, percentage)) / 100) * totalSegments)
   const cx = 140
@@ -152,7 +158,7 @@ function SemicircularSegmentedGauge({
           )
         })}
 
-        {/* Segmented blocks */}
+        {/* Segmented blocks — fills sequentially left to right */}
         {Array.from({ length: totalSegments }).map((_, idx) => {
           const a0 = Math.PI + (idx / totalSegments) * Math.PI + 0.015
           const a1 = Math.PI + ((idx + 1) / totalSegments) * Math.PI - 0.015
@@ -164,7 +170,7 @@ function SemicircularSegmentedGauge({
           const y3 = cy + Math.sin(a1) * outerR
           const x4 = cx + Math.cos(a1) * innerR
           const y4 = cy + Math.sin(a1) * innerR
-          const isFilled = idx < filledSegments
+          const isFilled = ready && idx < filledSegments
           const fill = isFilled
             ? idx > totalSegments * 0.72
               ? '#D4581F'
@@ -176,6 +182,8 @@ function SemicircularSegmentedGauge({
               key={idx}
               d={`M ${x1} ${y1} L ${x2} ${y2} L ${x3} ${y3} L ${x4} ${y4} Z`}
               fill={fill}
+              className="dash-seg"
+              style={{ transitionDelay: `${idx * 22}ms` }}
             />
           )
         })}
@@ -201,10 +209,17 @@ export default function Page() {
   const [activeScenario, setActiveScenario] = useState('Current conditions')
 
   const [loading, setLoading] = useState(true)
+  const [chartsReady, setChartsReady] = useState(false)
   const [assets, setAssets] = useState<Asset[]>([])
   const [kpis, setKpis] = useState<any>(null)
   const [alerts, setAlerts] = useState<any[]>([])
   const [acknowledged, setAcknowledged] = useState<string[]>([])
+
+  useEffect(() => {
+    if (loading) return
+    const raf = window.requestAnimationFrame(() => setChartsReady(true))
+    return () => window.cancelAnimationFrame(raf)
+  }, [loading])
 
   useEffect(() => {
     async function loadData() {
@@ -419,10 +434,11 @@ export default function Page() {
           {/* Row 1: 4 Signature KPI Cards with Dotted Matrix Charts */}
           {kpis && (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              {kpiCards.map((card) => (
+              {kpiCards.map((card, idx) => (
                 <div
                   key={card.label}
-                  className="bg-white border border-[#E8E2D8] rounded-[16px] p-5 flex flex-col justify-between gap-4 shadow-[0_1px_3px_rgba(30,25,22,0.03)] hover:border-[#D4C8B8] transition-colors"
+                  className="dash-kpi-in bg-white border border-[#E8E2D8] rounded-[16px] p-5 flex flex-col justify-between gap-4 shadow-[0_1px_3px_rgba(30,25,22,0.03)] hover:border-[#D4C8B8] transition-colors"
+                  style={{ '--dash-delay': `${idx * 45}ms` } as React.CSSProperties}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[13.5px] font-semibold text-[#1E1916]">
@@ -518,24 +534,28 @@ export default function Page() {
               {/* Pill Bar Visualization matching Image 2 */}
               <div className="mt-6 h-[190px] flex items-end justify-between gap-2 sm:gap-3 pt-8 border-b border-[#F0ECE4] pb-2">
                 {regionalBars.length > 0 ? (
-                  regionalBars.map((bar) => {
+                  regionalBars.map((bar, idx) => {
                     const isPeak = bar.pct === maxBarPct
                     const heightPct = Math.max(18, Math.round((bar.pct / Math.max(1, maxBarPct)) * 100))
                     return (
-                      <div key={bar.label} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                      <div key={idx} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
                         <div className="relative w-full max-w-[34px] h-full flex items-end justify-center">
                           {isPeak && (
                             <span
-                              style={{ bottom: `calc(${heightPct}% + 6px)` }}
+                              style={{
+                                bottom: `calc(${chartsReady ? heightPct : 8}% + 6px)`,
+                                transition: 'bottom 550ms var(--ease-gg)',
+                              }}
                               className="absolute px-2 py-0.5 rounded-full bg-[#D4581F] text-white text-[10px] font-bold shadow-sm whitespace-nowrap t-num"
                             >
                               {bar.pct}%
                             </span>
                           )}
                           <div
-                            className="w-full rounded-t-[10px] rounded-b-[4px] transition-all"
+                            className="dash-bar-fill w-full rounded-t-[10px] rounded-b-[4px]"
                             style={{
-                              height: `${heightPct}%`,
+                              height: chartsReady ? `${heightPct}%` : '8%',
+                              transitionDelay: `${idx * 24}ms`,
                               background: isPeak
                                 ? 'linear-gradient(180deg, #F08045 0%, #D4581F 100%)'
                                 : '#EDE9E2',
@@ -855,8 +875,8 @@ export default function Page() {
       </main>
 
       {showSimulation && (
-        <div className="modal-backdrop" onClick={() => setShowSimulation(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-backdrop dash-modal-backdrop" onClick={() => setShowSimulation(false)}>
+          <div className="modal dash-modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <div>
                 <div className="eyebrow">SIMULATION LAB · DEMO</div>

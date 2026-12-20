@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import Link from 'next/link'
 import { Lock } from 'lucide-react'
+import { Reveal } from './MotionPrimitives'
 import { fetchCurrentSession, subscribeToSessionSync } from '../../lib/authClient'
 
 function formatInrCroresOrLakhs(lakhs: number): string {
@@ -42,7 +43,7 @@ export default function RoiCalculator() {
 
   return (
     <section id="roi-calculator" className="gg-wrap py-20">
-      <div className="bg-[#FCF9F4] border border-[#DFD2C3] rounded-[18px] shadow-[0_14px_40px_rgba(59,33,20,0.08)] p-8 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <Reveal className="bg-[#FCF9F4] border border-[#DFD2C3] rounded-[18px] shadow-[0_14px_40px_rgba(59,33,20,0.08)] p-8 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         {/* Left: Heading & Sliders */}
         <div className="lg:col-span-7 space-y-6">
           <div className="space-y-2">
@@ -140,13 +141,13 @@ export default function RoiCalculator() {
 
           <Link
             href={isSignedIn ? '/india-intelligence' : `/login?next=${encodeURIComponent('/india-intelligence')}`}
-            className="inline-flex items-center gap-2 rounded-full bg-[#4B2818] hover:bg-[#361B0F] text-[#FCF9F4] px-6 py-3 text-sm font-semibold no-underline transition-colors"
+            className="gg-cta-primary inline-flex items-center gap-2 rounded-full bg-[#4B2818] hover:bg-[#361B0F] text-[#FCF9F4] px-6 py-3 text-sm font-semibold no-underline"
           >
             {!isSignedIn && <Lock size={14} />}
             {isSignedIn ? 'Open India Grid AI →' : 'Sign In to Inspect Feeders →'}
           </Link>
         </div>
-      </div>
+      </Reveal>
     </section>
   )
 }

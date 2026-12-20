@@ -94,6 +94,15 @@
   --s-small: 14px;
   --s-label: 11.5px;
   --gutter: 48px;
+
+  /* ── Motion Tokens (Warm Industrial Editorial) ── */
+  --ease-gg: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-hero: 560ms;
+  --dur-reveal: 550ms;
+  --dur-data: 720ms;
+  --dur-micro: 200ms;
+  --reveal-y: 16px;
+  --reveal-x: 12px;
 }
 
 /* ── Public Website Surface Scope (Warm Cream / Ivory / Espresso Hero) ── */
@@ -1788,9 +1797,29 @@ tbody tr.selected-row {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     scroll-behavior: auto !important;
-    transition: none !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .gg-reveal,
+  [data-gg-motion="ready"] .gg-reveal,
+  .gg-hero-nav,
+  .gg-hero-in,
+  .gg-hero-preview,
+  .dash-kpi-in {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .gg-scroll-progress {
+    display: none !important;
   }
 }
 
@@ -1800,65 +1829,341 @@ tbody tr.selected-row {
   }
 }
 
-/* Landing Page Animations */
+/* Consolidated Shared Animations */
 .animate-fade-in-up {
-  animation: fadeInUp 1s ease-out forwards;
-  opacity: 0;
-  transform: translateY(20px);
+  animation: fadeInUp 520ms var(--ease-gg) forwards;
+}
+
+.animate-fade-in {
+  animation: ggFadeIn 320ms var(--ease-gg) forwards;
 }
 
 @keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-.animate-glow-pulse {
-  animation: glowPulse 2s infinite alternate;
-}
-
-@keyframes glowPulse {
+@keyframes ggFadeIn {
   from {
-    box-shadow: 0 0 10px rgba(245, 158, 11, 0.4), 0 0 20px rgba(245, 158, 11, 0.2);
+    opacity: 0;
   }
-
   to {
-    box-shadow: 0 0 25px rgba(245, 158, 11, 0.8), 0 0 40px rgba(245, 158, 11, 0.4);
+    opacity: 1;
   }
 }
 
-.bg-mesh-gradient {
-  background:
-    radial-gradient(circle at 15% 50%, rgba(245, 158, 11, 0.08), transparent 25%),
-    radial-gradient(circle at 85% 30%, rgba(59, 130, 246, 0.08), transparent 25%),
-    #05080d;
-  animation: gradientShift 15s ease-in-out infinite alternate;
-  background-size: 200% 200%;
+/* ── GridGuard Motion Primitives (Progressive Enhancement) ── */
+.gg-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 60;
+  pointer-events: none;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--copper) 0%, var(--bronze) 50%, var(--espresso) 100%);
+  will-change: transform;
 }
 
-@keyframes gradientShift {
-  0% {
-    background-position: 0% 50%;
+.gg-reveal {
+  opacity: 1;
+  transform: none;
+}
+
+[data-gg-motion="ready"] .gg-reveal {
+  opacity: 0;
+  transform: translate3d(0, var(--reveal-y), 0);
+  transition:
+    opacity var(--dur-reveal) var(--ease-gg),
+    transform var(--dur-reveal) var(--ease-gg);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+[data-gg-motion="ready"] .gg-reveal[data-dir="left"] {
+  transform: translate3d(calc(var(--reveal-x) * -1), 0, 0);
+}
+
+[data-gg-motion="ready"] .gg-reveal[data-dir="none"] {
+  transform: none;
+}
+
+[data-gg-motion="ready"] .gg-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.gg-hairline-reveal {
+  position: relative;
+}
+
+.gg-hairline-reveal::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--sand);
+  transform-origin: left center;
+  transform: scaleX(1);
+  transition: transform 620ms var(--ease-gg), background-color var(--dur-micro) ease;
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+[data-gg-motion="ready"] .gg-hairline-reveal:not(.is-visible)::before {
+  transform: scaleX(0);
+}
+
+/* Hero Initial Load Sequence (runs on mount, never waits for IntersectionObserver) */
+.gg-hero-nav {
+  animation: ggNavDown 450ms var(--ease-gg) both;
+}
+
+.gg-hero-in {
+  animation: ggHeroUp var(--hero-dur, 560ms) var(--ease-gg) var(--hero-delay, 0ms) both;
+}
+
+.gg-hero-preview {
+  animation: ggPreviewEnter 650ms var(--ease-gg) 140ms both;
+}
+
+@keyframes ggNavDown {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
   }
-
-  100% {
-    background-position: 100% 50%;
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
-.glass-card {
-  background: var(--background);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  box-shadow: 0 6px 24px rgba(28, 18, 21, 0.05);
-  transition: all 0.3s ease;
+@keyframes ggHeroUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--hero-y, 14px), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
-.glass-card:hover {
-  background: var(--muted);
-  border-color: rgba(59, 25, 34, 0.35);
-  transform: translateY(-2px);
+@keyframes ggPreviewEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(10px, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Scrolled Floating Pill Navbar */
+.gg-nav {
+  transition:
+    background-color 240ms var(--ease-gg),
+    border-color 240ms var(--ease-gg),
+    box-shadow 240ms var(--ease-gg),
+    padding 240ms var(--ease-gg);
+}
+
+.gg-nav.gg-nav-scrolled {
+  background: rgba(252, 249, 244, 0.98);
+  border-color: #D7C6B3;
+  box-shadow: 0 10px 30px rgba(59, 33, 20, 0.09);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* Subtle Micro-Interactions & Focus States */
+.gg-public a:focus-visible,
+.gg-public button:focus-visible,
+.gg-public input:focus-visible,
+.gg-public select:focus-visible,
+.gg-public textarea:focus-visible,
+.main-area a:focus-visible,
+.main-area button:focus-visible,
+.main-area input:focus-visible,
+.main-area select:focus-visible {
+  outline: 2px solid var(--copper-deep);
+  outline-offset: 2px;
+}
+
+.gg-cta-primary {
+  transition:
+    background-color var(--dur-micro) var(--ease-gg),
+    transform var(--dur-micro) var(--ease-gg),
+    box-shadow var(--dur-micro) var(--ease-gg);
+}
+
+.gg-cta-primary:hover {
+  transform: translateY(-1px);
+}
+
+.gg-cta-secondary {
+  transition:
+    background-color var(--dur-micro) var(--ease-gg),
+    border-color var(--dur-micro) var(--ease-gg),
+    transform var(--dur-micro) var(--ease-gg);
+}
+
+.gg-cta-secondary:hover {
+  transform: translateY(-1px);
+}
+
+.gg-arrow {
+  transition: transform var(--dur-micro) var(--ease-gg);
+}
+
+.group:hover .gg-arrow,
+a:hover > .gg-arrow,
+button:hover > .gg-arrow,
+.gg-row-link:hover .gg-arrow {
+  transform: translateX(3px);
+}
+
+.gg-metric-icon {
+  transition: transform 420ms var(--ease-gg);
+}
+
+[data-gg-motion="ready"] .gg-reveal:not(.is-visible) .gg-metric-icon {
+  transform: scale(0.92);
+}
+
+.gg-row-link {
+  border-top: 0;
+  transition:
+    background-color var(--dur-micro) var(--ease-gg),
+    transform var(--dur-micro) var(--ease-gg),
+    border-color var(--dur-micro) var(--ease-gg);
+}
+
+.gg-row-link:hover {
+  transform: translateX(4px);
+}
+
+.gg-row-link:hover::before {
+  background: var(--bronze);
+}
+
+/* Preview Data Draw Transitions */
+.gg-preview-img {
+  transition: transform 480ms var(--ease-gg);
+}
+
+.group:hover .gg-preview-img {
+  transform: scale(1.015);
+}
+
+.gg-arc-path {
+  transition: stroke-dashoffset var(--dur-data) var(--ease-gg);
+}
+
+.gg-phase-fill {
+  transition: width 600ms var(--ease-gg);
+}
+
+.gg-spark-path {
+  transition: stroke-dashoffset 650ms var(--ease-gg);
+}
+
+.gg-atc-bar {
+  transition: height 560ms var(--ease-gg);
+}
+
+.gg-tab-panel {
+  animation: ggFadeIn 280ms var(--ease-gg) both;
+}
+
+/* Smooth CSS Grid FAQ Accordion */
+.gg-faq-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 300ms var(--ease-gg),
+    opacity 240ms var(--ease-gg);
+}
+
+.gg-faq-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.gg-faq-inner {
+  overflow: hidden;
+}
+
+.gg-faq-chevron {
+  display: inline-flex;
+  transition: transform 240ms var(--ease-gg);
+}
+
+.gg-faq-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+/* Restrained /dashboard Motion */
+.dash-kpi-in {
+  animation: dashKpiIn 380ms var(--ease-gg) var(--dash-delay, 0ms) both;
+}
+
+@keyframes dashKpiIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.dash-bar-fill {
+  transition: height 550ms var(--ease-gg), background 300ms ease;
+}
+
+.dash-seg {
+  transition:
+    fill 280ms var(--ease-gg),
+    opacity 280ms var(--ease-gg);
+}
+
+.dash-modal-backdrop {
+  animation: ggFadeIn 180ms var(--ease-gg) both;
+}
+
+.dash-modal-dialog {
+  animation: dashModalIn 220ms var(--ease-gg) both;
+}
+
+@keyframes dashModalIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --reveal-y: 10px;
+    --reveal-x: 8px;
+    --dur-reveal: 420ms;
+    --dur-hero: 440ms;
+  }
 }
 
 /* Profile Page Styles */

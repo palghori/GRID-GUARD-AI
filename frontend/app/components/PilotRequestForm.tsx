@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from 'react'
 import { CheckCircle2 } from 'lucide-react'
+import { Reveal } from './MotionPrimitives'
 import { encryptedPost } from '../../lib/e2ee'
 
 export default function PilotRequestForm() {
@@ -40,7 +41,7 @@ export default function PilotRequestForm() {
 
   return (
     <section id="pilot" className="gg-wrap py-20">
-      <div className="bg-[var(--ivory)] border border-[var(--sand)] rounded-[var(--radius)] p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <Reveal className="bg-[var(--ivory)] border border-[var(--sand)] rounded-[var(--radius)] p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         <div className="lg:col-span-6 space-y-3">
           <p className="t-label">30-day substation pilot</p>
           <h2 className="t-h2 text-[var(--espresso)]">Deploy on one feeder circle</h2>
@@ -129,14 +130,14 @@ export default function PilotRequestForm() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full gg-btn gg-btn-solid disabled:opacity-50"
+                className="w-full gg-btn gg-btn-solid gg-cta-primary disabled:opacity-50"
               >
                 {submitting ? 'Submitting encrypted request...' : 'Start substation pilot'}
               </button>
             </form>
           )}
         </div>
-      </div>
+      </Reveal>
     </section>
   )
 }
