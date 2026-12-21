@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../database';
 import { getTelemetryStreamStatus, ingestHardwareReading } from '../services/telemetryStream';
-import { requireRole } from './auth';
+import { getTenantId, requireRole } from './auth';
 
 export const sensorsRouter = Router();
 
@@ -13,14 +13,22 @@ sensorsRouter.get('/stream/status', (_req, res) => {
 // POST inject a hardware telemetry frame (simulates DTU Modbus/MQTT push)
 sensorsRouter.post('/stream/test-frame', requireRole(['ADMIN', 'OPERATOR']), (req, res) => {
   const db = getDb();
+  const orgId = getTenantId(req);
   const payload = req.body || {};
   let assetId = payload.asset_id;
   if (!assetId) {
-    const first = db.prepare("SELECT asset_id FROM assets WHERE asset_type = 'Transformer' LIMIT 1").get() as any;
+    const first = db.prepare("SELECT asset_id FROM assets WHERE organisation_id = ? AND asset_type = 'Transformer' LIMIT 1").get(orgId) as any;
     assetId = first?.asset_id;
+  }
+  const owned = assetId
+    ? db.prepare('SELECT asset_id FROM assets WHERE asset_id = ? AND organisation_id = ?').get(assetId, orgId)
+    : null;
+  if (!owned) {
+    return res.status(404).json({ error: 'Asset not found in organisation.' });
   }
   const ok = ingestHardwareReading({
     asset_id: assetId,
+    organisation_id: orgId,
     temperature: payload.temperature ?? 44.2,
     oil_temperature: payload.oil_temperature ?? 84.5,
     hotspot_temperature: payload.hotspot_temperature ?? 94.0,
@@ -58,6 +66,7 @@ function parseCsvReadings(csvText: string): Record<string, any>[] {
 // POST batch telemetry ingestion (JSON array or CSV string for DTU / Smart Meter onboarding)
 sensorsRouter.post('/ingest/batch', requireRole(['ADMIN', 'OPERATOR']), (req, res) => {
   const db = getDb();
+  const orgId = getTenantId(req);
   const { readings, csv } = req.body || {};
 
   let rows: Record<string, any>[] = [];
@@ -73,13 +82,14 @@ sensorsRouter.post('/ingest/batch', requireRole(['ADMIN', 'OPERATOR']), (req, re
     return res.status(400).json({ error: 'No valid telemetry rows found in payload.' });
   }
 
-  const checkAsset = db.prepare('SELECT asset_id FROM assets WHERE asset_id = ?');
+  const checkAsset = db.prepare('SELECT asset_id FROM assets WHERE asset_id = ? AND organisation_id = ?');
   const insertReading = db.prepare(
     `INSERT INTO sensor_readings (
-      asset_id, timestamp, temperature, winding_temperature, hotspot_temperature,
+      organisation_id, asset_id, device_id, sequence_number, quality_flag,
+      timestamp, temperature, winding_temperature, hotspot_temperature,
       oil_temperature, load_percent, current_a, voltage_kv, power_factor,
       harmonic_distortion, current_unbalance, voltage_unbalance
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
 
   let ingested = 0;
@@ -89,13 +99,17 @@ sensorsRouter.post('/ingest/batch', requireRole(['ADMIN', 'OPERATOR']), (req, re
   const runBatch = db.transaction((items: Record<string, any>[]) => {
     items.forEach((r, idx) => {
       const assetId = r.asset_id;
-      if (!assetId || !checkAsset.get(assetId)) {
+      if (!assetId || !checkAsset.get(assetId, orgId)) {
         skipped += 1;
         errors.push(`Row ${idx + 1}: unknown or missing asset_id (${assetId || 'empty'})`);
         return;
       }
       insertReading.run(
+        orgId,
         assetId,
+        r.device_id ?? null,
+        r.sequence_number ?? null,
+        r.quality_flag || 'GOOD',
         r.timestamp || new Date().toISOString(),
         r.temperature ?? null,
         r.winding_temperature ?? null,
@@ -127,8 +141,12 @@ sensorsRouter.post('/ingest/batch', requireRole(['ADMIN', 'OPERATOR']), (req, re
 // GET sensor readings for an asset with time range
 sensorsRouter.get('/:assetId', (req, res) => {
   const db = getDb();
+  const orgId = getTenantId(req);
   const { range, limit } = req.query;
   const assetId = req.params.assetId;
+
+  const owned = db.prepare('SELECT asset_id FROM assets WHERE asset_id = ? AND organisation_id = ?').get(assetId, orgId);
+  if (!owned) return res.status(404).json({ error: 'Asset not found' });
 
   // Calculate time filter
   let hoursBack = 24;
@@ -145,8 +163,8 @@ sensorsRouter.get('/:assetId', (req, res) => {
   const maxRows = Math.min(Number(limit) || 500, 2000);
 
   const readings = db.prepare(
-    `SELECT * FROM sensor_readings WHERE asset_id = ? AND timestamp >= ? ORDER BY timestamp ASC LIMIT ?`
-  ).all(assetId, since, maxRows);
+    `SELECT * FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? AND timestamp >= ? ORDER BY timestamp ASC LIMIT ?`
+  ).all(assetId, orgId, since, maxRows);
 
   res.json({ 
     data: readings, 
@@ -160,9 +178,10 @@ sensorsRouter.get('/:assetId', (req, res) => {
 // GET latest reading for an asset
 sensorsRouter.get('/:assetId/latest', (req, res) => {
   const db = getDb();
+  const orgId = getTenantId(req);
   const reading = db.prepare(
-    'SELECT * FROM sensor_readings WHERE asset_id = ? ORDER BY timestamp DESC LIMIT 1'
-  ).get(req.params.assetId);
+    'SELECT * FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? ORDER BY timestamp DESC LIMIT 1'
+  ).get(req.params.assetId, orgId);
 
   if (!reading) return res.status(404).json({ error: 'No readings found' });
   res.json({ data: reading, data_mode: 'DEMO' });
@@ -171,6 +190,7 @@ sensorsRouter.get('/:assetId/latest', (req, res) => {
 // GET DGA (dissolved gas analysis) for an asset
 sensorsRouter.get('/:assetId/dga', (req, res) => {
   const db = getDb();
+  const orgId = getTenantId(req);
   const { range } = req.query;
   let hoursBack = 72;
   if (range === '7d') hoursBack = 168;
@@ -180,9 +200,9 @@ sensorsRouter.get('/:assetId/dga', (req, res) => {
 
   const readings = db.prepare(
     `SELECT timestamp, hydrogen, methane, acetylene, ethylene, ethane, carbon_monoxide, carbon_dioxide, oil_moisture 
-     FROM sensor_readings WHERE asset_id = ? AND timestamp >= ? AND hydrogen IS NOT NULL 
+     FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? AND timestamp >= ? AND hydrogen IS NOT NULL 
      ORDER BY timestamp ASC`
-  ).all(req.params.assetId, since);
+  ).all(req.params.assetId, orgId, since);
 
   res.json({ data: readings, count: readings.length, data_mode: 'DEMO' });
 });
@@ -190,11 +210,12 @@ sensorsRouter.get('/:assetId/dga', (req, res) => {
 // GET bushing analytics for an asset
 sensorsRouter.get('/:assetId/bushing', (req, res) => {
   const db = getDb();
+  const orgId = getTenantId(req);
   const readings = db.prepare(
     `SELECT timestamp, bushing_capacitance, bushing_tandelta 
-     FROM sensor_readings WHERE asset_id = ? AND bushing_capacitance IS NOT NULL 
+     FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? AND bushing_capacitance IS NOT NULL 
      ORDER BY timestamp DESC LIMIT 72`
-  ).all(req.params.assetId);
+  ).all(req.params.assetId, orgId);
 
   res.json({ data: readings.reverse(), count: readings.length, data_mode: 'DEMO' });
 });
@@ -202,11 +223,12 @@ sensorsRouter.get('/:assetId/bushing', (req, res) => {
 // GET tap changer analytics for an asset
 sensorsRouter.get('/:assetId/tapchanger', (req, res) => {
   const db = getDb();
+  const orgId = getTenantId(req);
   const readings = db.prepare(
     `SELECT timestamp, tap_changer_operations 
-     FROM sensor_readings WHERE asset_id = ? AND tap_changer_operations IS NOT NULL 
+     FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? AND tap_changer_operations IS NOT NULL 
      ORDER BY timestamp DESC LIMIT 72`
-  ).all(req.params.assetId);
+  ).all(req.params.assetId, orgId);
 
   // Calculate total operations and rate
   const totalOps = (readings as any[]).reduce((sum, r) => sum + (r.tap_changer_operations || 0), 0);

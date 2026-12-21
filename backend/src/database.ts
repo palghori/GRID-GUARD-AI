@@ -2,17 +2,150 @@ import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, '..', '..', 'data', 'gridguard.db');
+const DEFAULT_DB_PATH = path.join(__dirname, '..', '..', 'data', 'gridguard.db');
+export const DEFAULT_ORG_ID = 'ORG-DEFAULT-01';
 
 let db: Database.Database;
 
+function ensureColumn(target: Database.Database, table: string, column: string, definition: string): void {
+  const cols = target.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  if (cols.length === 0) return;
+  if (!cols.some((c) => c.name === column)) {
+    target.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+function runMigrations(target: Database.Database): void {
+  target.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version    TEXT PRIMARY KEY,
+      applied_at TEXT NOT NULL
+    );
+  `);
+
+  const applied = new Set(
+    (target.prepare('SELECT version FROM schema_migrations').all() as Array<{ version: string }>).map(
+      (r) => r.version
+    )
+  );
+
+  if (!applied.has('002_phase1_multitenant')) {
+    const migrate = target.transaction(() => {
+      target.exec(`
+        CREATE TABLE IF NOT EXISTS organisations (
+          organisation_id TEXT PRIMARY KEY,
+          name            TEXT NOT NULL,
+          slug            TEXT UNIQUE NOT NULL,
+          plan            TEXT NOT NULL DEFAULT 'PILOT' CHECK(plan IN ('PILOT','STANDARD','ENTERPRISE')),
+          data_region     TEXT NOT NULL DEFAULT 'ap-south-1',
+          status          TEXT NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','SUSPENDED')),
+          created_at      TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS sites (
+          site_id         TEXT PRIMARY KEY,
+          organisation_id TEXT NOT NULL REFERENCES organisations(organisation_id),
+          name            TEXT NOT NULL,
+          region          TEXT NOT NULL,
+          state           TEXT,
+          latitude        REAL,
+          longitude       REAL,
+          created_at      TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS devices (
+          device_id        TEXT PRIMARY KEY,
+          organisation_id  TEXT NOT NULL REFERENCES organisations(organisation_id),
+          asset_id         TEXT REFERENCES assets(asset_id),
+          protocol         TEXT NOT NULL DEFAULT 'MQTT_TLS' CHECK(protocol IN ('MQTT_TLS','MODBUS_TCP','CSV_BATCH')),
+          credential_hash  TEXT NOT NULL,
+          status           TEXT NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','OFFLINE','REVOKED')),
+          firmware_version TEXT,
+          last_seen_at     TEXT,
+          created_at       TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS invitations (
+          invitation_id   TEXT PRIMARY KEY,
+          organisation_id TEXT NOT NULL REFERENCES organisations(organisation_id),
+          email           TEXT NOT NULL,
+          role            TEXT NOT NULL CHECK(role IN ('ADMIN','OPERATOR','FIELD_ENGINEER')),
+          token_hash      TEXT UNIQUE NOT NULL,
+          invited_by      TEXT NOT NULL,
+          expires_at      TEXT NOT NULL,
+          accepted_at     TEXT,
+          created_at      TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS password_resets (
+          reset_id   TEXT PRIMARY KEY,
+          user_id    TEXT NOT NULL,
+          token_hash TEXT UNIQUE NOT NULL,
+          expires_at TEXT NOT NULL,
+          used_at    TEXT,
+          created_at TEXT NOT NULL
+        );
+      `);
+
+      const now = new Date().toISOString();
+      target
+        .prepare(
+          `INSERT OR IGNORE INTO organisations (organisation_id, name, slug, plan, data_region, status, created_at)
+           VALUES (?, 'GridGuard Demo Utility', 'gridguard-demo', 'PILOT', 'ap-south-1', 'ACTIVE', ?)`
+        )
+        .run(DEFAULT_ORG_ID, now);
+
+      const tenantTables = [
+        'substations',
+        'assets',
+        'sensor_readings',
+        'incidents',
+        'work_orders',
+        'crews',
+        'alerts',
+        'health_scores',
+        'predictions',
+        'audit_log',
+        'thresholds',
+      ];
+      for (const tbl of tenantTables) {
+        ensureColumn(target, tbl, 'organisation_id', `TEXT NOT NULL DEFAULT '${DEFAULT_ORG_ID}'`);
+        target.prepare(`UPDATE ${tbl} SET organisation_id = ? WHERE organisation_id IS NULL OR organisation_id = ''`).run(DEFAULT_ORG_ID);
+      }
+
+      ensureColumn(target, 'sensor_readings', 'device_id', 'TEXT');
+      ensureColumn(target, 'sensor_readings', 'sequence_number', 'INTEGER');
+      ensureColumn(target, 'sensor_readings', 'quality_flag', "TEXT NOT NULL DEFAULT 'GOOD'");
+
+      target.exec(`
+        CREATE INDEX IF NOT EXISTS idx_assets_org ON assets(organisation_id);
+        CREATE INDEX IF NOT EXISTS idx_alerts_org ON alerts(organisation_id, status);
+        CREATE INDEX IF NOT EXISTS idx_wo_org ON work_orders(organisation_id, status);
+        CREATE INDEX IF NOT EXISTS idx_incidents_org ON incidents(organisation_id);
+        CREATE INDEX IF NOT EXISTS idx_crews_org ON crews(organisation_id);
+        CREATE INDEX IF NOT EXISTS idx_sensor_org_asset_ts ON sensor_readings(organisation_id, asset_id, timestamp);
+        CREATE INDEX IF NOT EXISTS idx_devices_org ON devices(organisation_id);
+      `);
+
+      target
+        .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)')
+        .run('002_phase1_multitenant', now);
+    });
+
+    migrate();
+  }
+}
+
 export function getDb(): Database.Database {
   if (!db) {
-    if (DB_PATH !== ':memory:') {
-      fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+    const dbPath = process.env.DB_PATH || DEFAULT_DB_PATH;
+    if (dbPath !== ':memory:') {
+      fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     }
-    db = new Database(DB_PATH);
-    db.pragma('journal_mode = WAL');
+    db = new Database(dbPath);
+    if (dbPath !== ':memory:') {
+      db.pragma('journal_mode = WAL');
+    }
     db.pragma('foreign_keys = ON');
   }
   return db;
@@ -266,11 +399,13 @@ export function initializeDatabase(): void {
     );
   `);
 
+  runMigrations(db);
   console.log('[DB] Database initialized successfully');
 }
 
 export function closeDb(): void {
   if (db) {
     db.close();
+    db = undefined as unknown as Database.Database;
   }
 }

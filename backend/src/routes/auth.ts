@@ -1,7 +1,9 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
-import { getDb } from '../database';
+import { z } from 'zod';
+import { DEFAULT_ORG_ID, getDb } from '../database';
 import { createRateLimiter, parseCookies } from '../middleware/security';
+import { validateBody } from '../middleware/validate';
 
 export const authRouter = Router();
 
@@ -24,7 +26,32 @@ export interface AuthUser {
   email: string;
   role: UserRole;
   region: string;
+  organisation_id: string;
 }
+
+export function getTenantId(req: Request): string {
+  const user = (req as any).user as AuthUser | undefined;
+  return user?.organisation_id || DEFAULT_ORG_ID;
+}
+
+export function getActorId(req: Request): string {
+  const user = (req as any).user as AuthUser | undefined;
+  return user?.id || 'system';
+}
+
+const loginSchema = z.object({
+  email: z.string().trim().email('Valid email is required.'),
+  password: z.string().min(1, 'Password is required.'),
+});
+
+const invitationSchema = z.object({
+  email: z.string().trim().email('Valid email is required.'),
+  role: z.enum(['ADMIN', 'OPERATOR', 'FIELD_ENGINEER']),
+});
+
+const passwordResetRequestSchema = z.object({
+  email: z.string().trim().email('Valid email is required.'),
+});
 
 const loginRateLimiter = createRateLimiter({
   windowMs: 15 * 60_000,
@@ -139,13 +166,18 @@ function clearSessionCookie(res: Response, req?: Request): void {
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
-function logSecurityEvent(userId: string, action: string, details: Record<string, any>): void {
+function logSecurityEvent(
+  userId: string,
+  action: string,
+  details: Record<string, any>,
+  organisationId: string = DEFAULT_ORG_ID
+): void {
   try {
     const db = getDb();
     db.prepare(
-      `INSERT INTO audit_log (timestamp, user_id, action, entity_type, entity_id, details)
-       VALUES (?, ?, ?, 'AUTH_SESSION', ?, ?)`
-    ).run(new Date().toISOString(), userId, action, details.session_id || userId, JSON.stringify(details));
+      `INSERT INTO audit_log (organisation_id, timestamp, user_id, action, entity_type, entity_id, details)
+       VALUES (?, ?, ?, ?, 'AUTH_SESSION', ?, ?)`
+    ).run(organisationId, new Date().toISOString(), userId, action, details.session_id || userId, JSON.stringify(details));
   } catch {
     // Non-fatal if audit_log unavailable
   }
@@ -156,6 +188,7 @@ export function ensureAuthUsersSeeded(): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
+      organisation_id TEXT NOT NULL DEFAULT 'ORG-DEFAULT-01',
       name TEXT NOT NULL,
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
@@ -166,6 +199,7 @@ export function ensureAuthUsersSeeded(): void {
 
     CREATE TABLE IF NOT EXISTS sessions (
       session_id TEXT PRIMARY KEY,
+      organisation_id TEXT NOT NULL DEFAULT 'ORG-DEFAULT-01',
       user_id TEXT NOT NULL,
       role TEXT NOT NULL,
       ip_address TEXT,
@@ -183,6 +217,18 @@ export function ensureAuthUsersSeeded(): void {
   } catch {
     // Column already exists
   }
+  try {
+    db.exec(`ALTER TABLE users ADD COLUMN organisation_id TEXT NOT NULL DEFAULT '${DEFAULT_ORG_ID}'`);
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec(`ALTER TABLE sessions ADD COLUMN organisation_id TEXT NOT NULL DEFAULT '${DEFAULT_ORG_ID}'`);
+  } catch {
+    // Column already exists
+  }
+  db.prepare(`UPDATE users SET organisation_id = ? WHERE organisation_id IS NULL OR organisation_id = ''`).run(DEFAULT_ORG_ID);
+  db.prepare(`UPDATE sessions SET organisation_id = ? WHERE organisation_id IS NULL OR organisation_id = ''`).run(DEFAULT_ORG_ID);
 
   const count = (db.prepare('SELECT COUNT(*) as c FROM users').get() as any)?.c || 0;
   if (count === 0) {
@@ -191,14 +237,14 @@ export function ensureAuthUsersSeeded(): void {
       throw new Error('DEMO_USER_PASSWORD environment variable is required to seed initial users.');
     }
     const insert = db.prepare(
-      `INSERT INTO users (id, name, email, password_hash, role, region, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO users (id, organisation_id, name, email, password_hash, role, region, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const now = new Date().toISOString();
     const defaultPass = hashPassword(seedPassword);
-    insert.run('USR-ADMIN-01', 'Pal Ghori', 'admin@gridguard.in', defaultPass, 'ADMIN', 'Gujarat West Circle', now);
-    insert.run('USR-OP-02', 'Aarav Mehta', 'operator@gridguard.in', defaultPass, 'OPERATOR', 'Ahmedabad 33kV Zone', now);
-    insert.run('USR-FE-03', 'Rohan Patel', 'field@gridguard.in', defaultPass, 'FIELD_ENGINEER', 'Substation North', now);
+    insert.run('USR-ADMIN-01', DEFAULT_ORG_ID, 'Pal Ghori', 'admin@gridguard.in', defaultPass, 'ADMIN', 'Gujarat West Circle', now);
+    insert.run('USR-OP-02', DEFAULT_ORG_ID, 'Aarav Mehta', 'operator@gridguard.in', defaultPass, 'OPERATOR', 'Ahmedabad 33kV Zone', now);
+    insert.run('USR-FE-03', DEFAULT_ORG_ID, 'Rohan Patel', 'field@gridguard.in', defaultPass, 'FIELD_ENGINEER', 'Substation North', now);
   }
 }
 
@@ -231,14 +277,10 @@ export function requireRole(allowedRoles: UserRole[]) {
   };
 }
 
-authRouter.post('/login', loginRateLimiter, (req, res) => {
+authRouter.post('/login', loginRateLimiter, validateBody(loginSchema), (req, res) => {
   ensureAuthUsersSeeded();
   const db = getDb();
-  const { email, password } = req.body || {};
-
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password are required.' });
-  }
+  const { email, password } = req.body;
 
   const row = db.prepare('SELECT * FROM users WHERE lower(email) = lower(?)').get(String(email).trim()) as any;
   if (!row || !verifyPassword(String(password), row.password_hash)) {
@@ -246,15 +288,17 @@ authRouter.post('/login', loginRateLimiter, (req, res) => {
     return res.status(401).json({ error: 'Invalid credentials.' });
   }
 
+  const orgId = row.organisation_id || DEFAULT_ORG_ID;
   const sid = `SES-${crypto.randomBytes(16).toString('hex')}`;
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
 
   db.prepare(
-    `INSERT INTO sessions (session_id, user_id, role, ip_address, user_agent, created_at, last_seen_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO sessions (session_id, organisation_id, user_id, role, ip_address, user_agent, created_at, last_seen_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     sid,
+    orgId,
     row.id,
     row.role,
     req.ip || req.socket.remoteAddress || 'unknown',
@@ -270,15 +314,21 @@ authRouter.post('/login', loginRateLimiter, (req, res) => {
     email: row.email,
     role: row.role,
     region: row.region,
+    organisation_id: orgId,
   };
 
   const token = signToken({ ...user, sid });
   setSessionCookie(res, req, token);
-  logSecurityEvent(row.id, 'LOGIN_SUCCESS', {
-    session_id: sid,
-    role: row.role,
-    e2ee: Boolean((req as any).isE2eeVerified),
-  });
+  logSecurityEvent(
+    row.id,
+    'LOGIN_SUCCESS',
+    {
+      session_id: sid,
+      role: row.role,
+      e2ee: Boolean((req as any).isE2eeVerified),
+    },
+    orgId
+  );
 
   return res.json({
     user,
@@ -308,6 +358,7 @@ authRouter.get('/me', (req, res) => {
       email: user.email,
       role: user.role,
       region: user.region,
+      organisation_id: user.organisation_id || DEFAULT_ORG_ID,
     },
     session,
   });
@@ -316,6 +367,7 @@ authRouter.get('/me', (req, res) => {
 authRouter.get('/sessions', requireAuth, (req, res) => {
   const db = getDb();
   const currentUser = (req as any).user as AuthUser & { sid: string };
+  const orgId = currentUser.organisation_id || DEFAULT_ORG_ID;
 
   const rows =
     currentUser.role === 'ADMIN'
@@ -323,18 +375,18 @@ authRouter.get('/sessions', requireAuth, (req, res) => {
           .prepare(
             `SELECT s.session_id, s.user_id, u.name, u.email, s.role, s.ip_address, s.user_agent, s.created_at, s.last_seen_at, s.expires_at
              FROM sessions s JOIN users u ON s.user_id = u.id
-             WHERE s.revoked_at IS NULL AND s.expires_at > ?
+             WHERE s.organisation_id = ? AND s.revoked_at IS NULL AND s.expires_at > ?
              ORDER BY s.last_seen_at DESC`
           )
-          .all(new Date().toISOString())
+          .all(orgId, new Date().toISOString())
       : db
           .prepare(
             `SELECT session_id, user_id, role, ip_address, user_agent, created_at, last_seen_at, expires_at
              FROM sessions
-             WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+             WHERE organisation_id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?
              ORDER BY last_seen_at DESC`
           )
-          .all(currentUser.id, new Date().toISOString());
+          .all(orgId, currentUser.id, new Date().toISOString());
 
   return res.json({ current_session_id: currentUser.sid, sessions: rows });
 });
@@ -404,20 +456,84 @@ authRouter.delete('/sessions/:sessionId', requireAuth, (req, res) => {
   const db = getDb();
   const currentUser = (req as any).user as AuthUser & { sid: string };
   const targetId = req.params.sessionId;
-  const target = db.prepare('SELECT session_id, user_id FROM sessions WHERE session_id = ?').get(targetId) as any;
+  const target = db
+    .prepare('SELECT session_id, user_id, organisation_id FROM sessions WHERE session_id = ? AND organisation_id = ?')
+    .get(targetId, currentUser.organisation_id || DEFAULT_ORG_ID) as any;
   if (!target) {
     return res.status(404).json({ error: 'Session not found.' });
   }
   if (target.user_id !== currentUser.id && currentUser.role !== 'ADMIN') {
     return res.status(403).json({ error: 'Forbidden: cannot revoke another user session.' });
   }
-  db.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?').run(
+  db.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ? AND organisation_id = ?').run(
     new Date().toISOString(),
-    targetId
+    targetId,
+    currentUser.organisation_id || DEFAULT_ORG_ID
   );
   if (targetId === currentUser.sid) {
     clearSessionCookie(res, req);
   }
-  logSecurityEvent(currentUser.id, 'REVOKE_SESSION', { revoked_session_id: targetId });
+  logSecurityEvent(currentUser.id, 'REVOKE_SESSION', { revoked_session_id: targetId }, currentUser.organisation_id || DEFAULT_ORG_ID);
   return res.json({ status: 'revoked', session_id: targetId });
+});
+
+// ─── Tenant-Scoped Invitations (ADMIN only) ─────────────────────────
+authRouter.get('/invitations', requireRole(['ADMIN']), (req, res) => {
+  const db = getDb();
+  const orgId = getTenantId(req);
+  const rows = db
+    .prepare(
+      `SELECT invitation_id, organisation_id, email, role, invited_by, expires_at, accepted_at, created_at
+       FROM invitations WHERE organisation_id = ? ORDER BY created_at DESC`
+    )
+    .all(orgId);
+  return res.json({ data: rows, count: rows.length });
+});
+
+authRouter.post('/invitations', requireRole(['ADMIN']), validateBody(invitationSchema), (req, res) => {
+  const db = getDb();
+  const orgId = getTenantId(req);
+  const actorId = getActorId(req);
+  const { email, role } = req.body;
+
+  const invitationId = `INV-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+  const rawToken = crypto.randomBytes(24).toString('base64url');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 7 * 86400_000).toISOString();
+
+  db.prepare(
+    `INSERT INTO invitations (invitation_id, organisation_id, email, role, token_hash, invited_by, expires_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(invitationId, orgId, email.toLowerCase(), role, tokenHash, actorId, expiresAt, now.toISOString());
+
+  logSecurityEvent(actorId, 'INVITATION_CREATED', { invitation_id: invitationId, email: email.toLowerCase(), role }, orgId);
+  return res.status(201).json({
+    data: { invitation_id: invitationId, organisation_id: orgId, email: email.toLowerCase(), role, expires_at: expiresAt },
+    invite_token: rawToken,
+  });
+});
+
+// ─── Password Reset Request (never reveals whether account exists) ───
+authRouter.post('/password-reset/request', loginRateLimiter, validateBody(passwordResetRequestSchema), (req, res) => {
+  const db = getDb();
+  const { email } = req.body;
+  const user = db.prepare('SELECT id, organisation_id FROM users WHERE lower(email) = lower(?)').get(email) as any;
+
+  if (user) {
+    const resetId = `RST-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+    const rawToken = crypto.randomBytes(24).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 3600_000).toISOString();
+
+    db.prepare(
+      `INSERT INTO password_resets (reset_id, user_id, token_hash, expires_at, created_at)
+       VALUES (?, ?, ?, ?, ?)`
+    ).run(resetId, user.id, tokenHash, expiresAt, now.toISOString());
+
+    logSecurityEvent(user.id, 'PASSWORD_RESET_REQUESTED', { reset_id: resetId }, user.organisation_id || DEFAULT_ORG_ID);
+  }
+
+  return res.json({ status: 'ok', message: 'If an account matches that email, a reset link has been queued.' });
 });

@@ -22,6 +22,7 @@ import { dashboardRouter } from './routes/dashboard';
 import { indiaIntelligenceRouter } from './routes/indiaIntelligence';
 import { authRouter, ensureAuthUsersSeeded, getAuthSecret, requireAuth } from './routes/auth';
 import { ensureDemoDataSeeded } from './seed';
+import { openApiSpec } from './openapi';
 import { startTelemetryListeners } from './services/telemetryStream';
 import {
   createRateLimiter,
@@ -92,19 +93,25 @@ initializeDatabase();
 ensureAuthUsersSeeded();
 ensureDemoDataSeeded();
 
-// ─── Routes ─────────────────────────────────────────────────────────
-app.use('/api/auth', authRouter);
-app.use('/api/assets', requireAuth, assetsRouter);
-app.use('/api/sensors', requireAuth, sensorsRouter);
-app.use('/api/incidents', requireAuth, incidentsRouter);
-app.use('/api/work-orders', requireAuth, workOrdersRouter);
-app.use('/api/crews', requireAuth, crewsRouter);
-app.use('/api/alerts', requireAuth, alertsRouter);
-app.use('/api/thresholds', requireAuth, thresholdsRouter);
-app.use('/api/health-scores', requireAuth, healthRouter);
-app.use('/api/weather', requireAuth, weatherRouter);
-app.use('/api/dashboard', requireAuth, dashboardRouter);
-app.use('/api/india', indiaIntelligenceRouter);
+// ─── Routes (versioned /api/v1 + backwards-compatible /api aliases) ──
+const mountApiRoutes = (base: string) => {
+  app.use(`${base}/auth`, authRouter);
+  app.use(`${base}/assets`, requireAuth, assetsRouter);
+  app.use(`${base}/sensors`, requireAuth, sensorsRouter);
+  app.use(`${base}/incidents`, requireAuth, incidentsRouter);
+  app.use(`${base}/work-orders`, requireAuth, workOrdersRouter);
+  app.use(`${base}/crews`, requireAuth, crewsRouter);
+  app.use(`${base}/alerts`, requireAuth, alertsRouter);
+  app.use(`${base}/thresholds`, requireAuth, thresholdsRouter);
+  app.use(`${base}/health-scores`, requireAuth, healthRouter);
+  app.use(`${base}/weather`, requireAuth, weatherRouter);
+  app.use(`${base}/dashboard`, requireAuth, dashboardRouter);
+  app.use(`${base}/india`, indiaIntelligenceRouter);
+  app.get(`${base}/openapi.json`, (_req, res) => res.json(openApiSpec));
+};
+
+mountApiRoutes('/api/v1');
+mountApiRoutes('/api');
 
 app.get('/api/security/public-key', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');

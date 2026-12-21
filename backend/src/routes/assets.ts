@@ -1,15 +1,17 @@
 import { Router } from 'express';
 import { getDb } from '../database';
+import { getTenantId } from './auth';
 
 export const assetsRouter = Router();
 
 // GET all assets with optional filters
 assetsRouter.get('/', (req, res) => {
   const db = getDb();
+  const orgId = getTenantId(req);
   const { type, region, health_status, criticality, search, sort_by, order } = req.query;
   
-  let query = 'SELECT * FROM assets WHERE 1=1';
-  const params: any[] = [];
+  let query = 'SELECT * FROM assets WHERE organisation_id = ?';
+  const params: any[] = [orgId];
 
   if (type) { query += ' AND asset_type = ?'; params.push(type); }
   if (region) { query += ' AND region = ?'; params.push(region); }
@@ -33,33 +35,34 @@ assetsRouter.get('/', (req, res) => {
 // GET single asset by ID
 assetsRouter.get('/:id', (req, res) => {
   const db = getDb();
-  const asset = db.prepare('SELECT * FROM assets WHERE asset_id = ?').get(req.params.id);
+  const orgId = getTenantId(req);
+  const asset = db.prepare('SELECT * FROM assets WHERE asset_id = ? AND organisation_id = ?').get(req.params.id, orgId);
   if (!asset) return res.status(404).json({ error: 'Asset not found' });
   
   // Get latest sensor reading
   const latestSensor = db.prepare(
-    'SELECT * FROM sensor_readings WHERE asset_id = ? ORDER BY timestamp DESC LIMIT 1'
-  ).get(req.params.id);
+    'SELECT * FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? ORDER BY timestamp DESC LIMIT 1'
+  ).get(req.params.id, orgId);
 
   // Get recent incidents count
   const incidentCount = db.prepare(
-    'SELECT COUNT(*) as count FROM incidents WHERE asset_id = ?'
-  ).get(req.params.id) as any;
+    'SELECT COUNT(*) as count FROM incidents WHERE asset_id = ? AND organisation_id = ?'
+  ).get(req.params.id, orgId) as any;
 
   // Get open work orders
   const openWOs = db.prepare(
-    "SELECT COUNT(*) as count FROM work_orders WHERE asset_id = ? AND status NOT IN ('COMPLETED','CANCELLED')"
-  ).get(req.params.id) as any;
+    "SELECT COUNT(*) as count FROM work_orders WHERE asset_id = ? AND organisation_id = ? AND status NOT IN ('COMPLETED','CANCELLED')"
+  ).get(req.params.id, orgId) as any;
 
   // Get latest health score
   const healthScore = db.prepare(
-    'SELECT * FROM health_scores WHERE asset_id = ? ORDER BY timestamp DESC LIMIT 1'
-  ).get(req.params.id);
+    'SELECT * FROM health_scores WHERE asset_id = ? AND organisation_id = ? ORDER BY timestamp DESC LIMIT 1'
+  ).get(req.params.id, orgId);
 
   // Get latest prediction
   const prediction = db.prepare(
-    'SELECT * FROM predictions WHERE asset_id = ? ORDER BY timestamp DESC LIMIT 1'
-  ).get(req.params.id);
+    'SELECT * FROM predictions WHERE asset_id = ? AND organisation_id = ? ORDER BY timestamp DESC LIMIT 1'
+  ).get(req.params.id, orgId);
 
   res.json({
     ...asset as any,
@@ -73,15 +76,15 @@ assetsRouter.get('/:id', (req, res) => {
 });
 
 // GET asset regions (for filters)
-assetsRouter.get('/meta/regions', (_req, res) => {
+assetsRouter.get('/meta/regions', (req, res) => {
   const db = getDb();
-  const regions = db.prepare('SELECT DISTINCT region FROM assets ORDER BY region').all();
+  const regions = db.prepare('SELECT DISTINCT region FROM assets WHERE organisation_id = ? ORDER BY region').all(getTenantId(req));
   res.json({ data: regions.map((r: any) => r.region) });
 });
 
 // GET asset types (for filters)
-assetsRouter.get('/meta/types', (_req, res) => {
+assetsRouter.get('/meta/types', (req, res) => {
   const db = getDb();
-  const types = db.prepare('SELECT DISTINCT asset_type FROM assets ORDER BY asset_type').all();
+  const types = db.prepare('SELECT DISTINCT asset_type FROM assets WHERE organisation_id = ? ORDER BY asset_type').all(getTenantId(req));
   res.json({ data: types.map((t: any) => t.asset_type) });
 });

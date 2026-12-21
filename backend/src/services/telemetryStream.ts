@@ -29,17 +29,19 @@ export function ingestHardwareReading(payload: Record<string, any>): boolean {
   const assetId = payload.asset_id;
   if (!assetId) return false;
 
-  const exists = db.prepare('SELECT asset_id FROM assets WHERE asset_id = ?').get(assetId);
+  const exists = db.prepare('SELECT asset_id, organisation_id FROM assets WHERE asset_id = ?').get(assetId);
   if (!exists) return false;
 
   const ts = payload.timestamp || new Date().toISOString();
+  const orgId = payload.organisation_id || (exists as any).organisation_id || 'ORG-DEFAULT-01';
   db.prepare(
     `INSERT INTO sensor_readings (
-      asset_id, timestamp, temperature, winding_temperature, hotspot_temperature,
+      organisation_id, asset_id, timestamp, temperature, winding_temperature, hotspot_temperature,
       oil_temperature, load_percent, current_a, voltage_kv, power_factor,
       current_unbalance, voltage_unbalance
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
+    orgId,
     assetId,
     ts,
     payload.temperature ?? null,
