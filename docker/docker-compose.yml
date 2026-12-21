@@ -26,6 +26,8 @@ services:
       - DB_PATH=/app/data/gridguard.db
       - ML_SERVICE_URL=http://ml-service:8000
       - FRONTEND_URL=http://localhost:3005
+      - AUTH_SECRET=${AUTH_SECRET:?Set AUTH_SECRET in .env before running docker compose}
+      - DEMO_USER_PASSWORD=${DEMO_USER_PASSWORD:-}
     volumes:
       - ../data:/app/data
     depends_on:

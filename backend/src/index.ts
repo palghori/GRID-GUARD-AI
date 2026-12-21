@@ -2,6 +2,7 @@
  * GRIDGUARD Backend — Express Server
  * Main application entry point with all API routes.
  */
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -19,7 +20,7 @@ import { healthRouter } from './routes/health';
 import { weatherRouter } from './routes/weather';
 import { dashboardRouter } from './routes/dashboard';
 import { indiaIntelligenceRouter } from './routes/indiaIntelligence';
-import { authRouter, ensureAuthUsersSeeded, requireAuth } from './routes/auth';
+import { authRouter, ensureAuthUsersSeeded, getAuthSecret, requireAuth } from './routes/auth';
 import { ensureDemoDataSeeded } from './seed';
 import { startTelemetryListeners } from './services/telemetryStream';
 import {
@@ -85,7 +86,8 @@ app.use(express.json({ limit: '256kb' }));
 app.use(decryptEncryptedBody);
 app.use(morgan('short'));
 
-// ─── Initialize Database ────────────────────────────────────────────
+// ─── Validate Required Secrets & Initialize Database ────────────────
+getAuthSecret();
 initializeDatabase();
 ensureAuthUsersSeeded();
 ensureDemoDataSeeded();

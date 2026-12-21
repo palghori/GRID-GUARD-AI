@@ -54,7 +54,7 @@ export default function RoiCalculator() {
               Annual transformer savings
             </h2>
             <p className="text-sm text-[#6D5748] max-w-xl">
-              Model CapEx &amp; SAIDI savings across your distribution circle using transformer count, failure rate, replacement cost, and peak summer ambient temperature.
+              Illustrative CapEx &amp; SAIDI savings estimate across your distribution circle using transformer count, failure rate, replacement cost, and peak summer ambient temperature.
             </p>
           </div>
 
@@ -135,7 +135,7 @@ export default function RoiCalculator() {
               {formatInrCroresOrLakhs(metrics.annualSavingsLakhs)}
             </div>
             <p className="text-sm text-[#6D5748] mt-3 t-num">
-              {metrics.preventedBurnouts} failures prevented a year · {metrics.outageHoursAvoided.toLocaleString()} hours of SAIDI saved ({metrics.reductionPct}% reduction)
+              {metrics.preventedBurnouts} failures prevented a year · {metrics.outageHoursAvoided.toLocaleString()} hours of SAIDI saved ({metrics.reductionPct}% reduction — illustrative assumption)
             </p>
           </div>
 

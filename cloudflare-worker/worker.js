@@ -4,10 +4,11 @@ const SESSION_COOKIE_NAME = 'gg_session';
 const SESSION_TTL_MS = 12 * 3600_000;
 
 function getAuthSecret(env) {
-  return (
-    env.AUTH_SECRET ||
-    crypto.createHash('sha256').update('gridguard-india-rbac-secret-key').digest('hex')
-  );
+  const secret = env.AUTH_SECRET && String(env.AUTH_SECRET).trim();
+  if (!secret) {
+    throw new Error('AUTH_SECRET secret binding is required on the Worker.');
+  }
+  return secret;
 }
 
 function isAllowedOrigin(origin) {
@@ -199,11 +200,15 @@ async function parseRequestBody(request, db) {
   return { body: JSON.parse(plaintext), isE2ee: true };
 }
 
-async function ensureAuthUsersSeeded(db) {
+async function ensureAuthUsersSeeded(db, env) {
   const row = await db.prepare('SELECT COUNT(*) as c FROM users').first();
   if (Number(row?.c || 0) > 0) return;
+  const seedPassword = env?.DEMO_USER_PASSWORD && String(env.DEMO_USER_PASSWORD).trim();
+  if (!seedPassword) {
+    throw new Error('DEMO_USER_PASSWORD secret binding is required to seed initial users.');
+  }
   const now = new Date().toISOString();
-  const defaultPass = hashPassword('GridGuard@2026');
+  const defaultPass = hashPassword(seedPassword);
   await db.batch([
     db.prepare('INSERT OR IGNORE INTO users (id, name, email, password_hash, role, region, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind('USR-ADMIN-01', 'Pal Ghori', 'admin@gridguard.in', defaultPass, 'ADMIN', 'Gujarat West Circle', now),
     db.prepare('INSERT OR IGNORE INTO users (id, name, email, password_hash, role, region, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind('USR-OP-02', 'Aarav Mehta', 'operator@gridguard.in', defaultPass, 'OPERATOR', 'Ahmedabad 33kV Zone', now),
@@ -591,7 +596,7 @@ export default {
         });
       }
 
-      await ensureAuthUsersSeeded(db);
+      await ensureAuthUsersSeeded(db, env);
       await ensureDemoDataSeeded(db);
 
       if (path === '/api/status' && request.method === 'GET') {

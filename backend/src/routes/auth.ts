@@ -5,7 +5,14 @@ import { createRateLimiter, parseCookies } from '../middleware/security';
 
 export const authRouter = Router();
 
-const AUTH_SECRET = process.env.AUTH_SECRET || crypto.createHash('sha256').update('gridguard-india-rbac-secret-key').digest('hex');
+export function getAuthSecret(): string {
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (!secret) {
+    throw new Error('AUTH_SECRET environment variable is required. Set AUTH_SECRET in your environment or .env file.');
+  }
+  return secret;
+}
+
 const SESSION_COOKIE_NAME = 'gg_session';
 const SESSION_TTL_MS = 12 * 3600_000; // 12 hours regulated session lifetime
 
@@ -43,7 +50,7 @@ function verifyPassword(password: string, stored: string): boolean {
 function signToken(payload: AuthUser & { sid: string }): string {
   const exp = Date.now() + SESSION_TTL_MS;
   const body = Buffer.from(JSON.stringify({ ...payload, exp })).toString('base64url');
-  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
+  const sig = crypto.createHmac('sha256', getAuthSecret()).update(body).digest('base64url');
   return `${body}.${sig}`;
 }
 
@@ -51,7 +58,7 @@ export function verifyToken(token: string): (AuthUser & { sid: string; exp: numb
   try {
     const [body, sig] = token.split('.');
     if (!body || !sig) return null;
-    const expectedSig = crypto.createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
+    const expectedSig = crypto.createHmac('sha256', getAuthSecret()).update(body).digest('base64url');
     if (sig.length !== expectedSig.length) return null;
     if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return null;
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
@@ -179,12 +186,16 @@ export function ensureAuthUsersSeeded(): void {
 
   const count = (db.prepare('SELECT COUNT(*) as c FROM users').get() as any)?.c || 0;
   if (count === 0) {
+    const seedPassword = process.env.DEMO_USER_PASSWORD?.trim();
+    if (!seedPassword) {
+      throw new Error('DEMO_USER_PASSWORD environment variable is required to seed initial users.');
+    }
     const insert = db.prepare(
       `INSERT INTO users (id, name, email, password_hash, role, region, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`
     );
     const now = new Date().toISOString();
-    const defaultPass = hashPassword('GridGuard@2026');
+    const defaultPass = hashPassword(seedPassword);
     insert.run('USR-ADMIN-01', 'Pal Ghori', 'admin@gridguard.in', defaultPass, 'ADMIN', 'Gujarat West Circle', now);
     insert.run('USR-OP-02', 'Aarav Mehta', 'operator@gridguard.in', defaultPass, 'OPERATOR', 'Ahmedabad 33kV Zone', now);
     insert.run('USR-FE-03', 'Rohan Patel', 'field@gridguard.in', defaultPass, 'FIELD_ENGINEER', 'Substation North', now);

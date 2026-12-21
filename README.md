@@ -99,6 +99,7 @@ It combines an industry-ready public portal (with an interactive **₹ ROI Calcu
 
 ### 1. Start the Backend (API + Hardware Listeners)
 ```bash
+cp .env.example .env   # Set AUTH_SECRET and DEMO_USER_PASSWORD (never commit .env)
 cd backend
 npm install
 npm run seed   # Optional: only if initializing a fresh database
@@ -123,11 +124,13 @@ pnpm start -p 3005   # Or `pnpm dev` for development mode on http://localhost:30
 ```
 
 ### 4. Seeded RBAC Demo Accounts (`/login`)
+Passwords are never stored in the repository. Set `DEMO_USER_PASSWORD` in `.env` when seeding a fresh database, or obtain the current password from your team secret store.
+
 | Role | Email | Password |
 |---|---|---|
-| `ADMIN` | `admin@gridguard.in` | `GridGuard@2026` |
-| `OPERATOR` | `operator@gridguard.in` | `GridGuard@2026` |
-| `FIELD_ENGINEER` | `field@gridguard.in` | `GridGuard@2026` |
+| `ADMIN` | `admin@gridguard.in` | *Set via `DEMO_USER_PASSWORD`* |
+| `OPERATOR` | `operator@gridguard.in` | *Set via `DEMO_USER_PASSWORD`* |
+| `FIELD_ENGINEER` | `field@gridguard.in` | *Set via `DEMO_USER_PASSWORD`* |
 
 ---
 
@@ -136,13 +139,14 @@ pnpm start -p 3005   # Or `pnpm dev` for development mode on http://localhost:30
 | Service | Platform | URL |
 |---|---|---|
 | **Frontend (Next.js App)** | Cloudflare Pages | https://grid-guard-ai.pages.dev |
-| **Backend API (Express + SQLite)** | Render | https://grid-guard-ai-1.onrender.com |
+| **Backend API (Temporary Worker + D1)** | Cloudflare Workers | https://gridguard-api.palghori1.workers.dev (retire once Express is deployed) |
 
 ---
 
-## 🐳 Docker Deployment
+## 🐳 Docker Deployment (One Command)
 
 ```bash
+cp .env.example .env   # Set AUTH_SECRET and DEMO_USER_PASSWORD
 docker compose -f docker/docker-compose.yml up --build
 ```
 For production HTTPS/TLS 1.3 termination with HSTS and security headers, configure your domain in [`docker/Caddyfile`](docker/Caddyfile).

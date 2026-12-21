@@ -22,7 +22,7 @@ const rolePresets = [
 export default function LoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState('admin@gridguard.in')
-  const [password, setPassword] = useState('GridGuard@2026')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [nextPath, setNextPath] = useState('/dashboard')
@@ -159,7 +159,6 @@ export default function LoginPage() {
               type="button"
               onClick={() => {
                 setEmail(p.email)
-                setPassword('GridGuard@2026')
                 setError(null)
               }}
               className={`px-2.5 py-2 rounded-[var(--radius)] text-xs font-semibold border transition-colors ${
