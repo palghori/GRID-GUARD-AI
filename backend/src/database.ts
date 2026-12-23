@@ -134,6 +134,40 @@ function runMigrations(target: Database.Database): void {
 
     migrate();
   }
+
+  if (!applied.has('003_phase2_pipeline')) {
+    const migrateV3 = target.transaction(() => {
+      target.exec(`
+        CREATE TABLE IF NOT EXISTS sensor_rollups_hourly (
+          organisation_id     TEXT NOT NULL REFERENCES organisations(organisation_id),
+          asset_id            TEXT NOT NULL REFERENCES assets(asset_id),
+          bucket_hour         TEXT NOT NULL,
+          reading_count       INTEGER NOT NULL DEFAULT 0,
+          bad_count           INTEGER NOT NULL DEFAULT 0,
+          avg_temperature     REAL,
+          max_temperature     REAL,
+          avg_load_percent    REAL,
+          max_load_percent    REAL,
+          avg_oil_temperature REAL,
+          avg_unbalance       REAL,
+          PRIMARY KEY (organisation_id, asset_id, bucket_hour)
+        );
+
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_sensor_dedup_seq
+          ON sensor_readings(organisation_id, device_id, sequence_number)
+          WHERE device_id IS NOT NULL AND sequence_number IS NOT NULL;
+
+        CREATE INDEX IF NOT EXISTS idx_rollup_org_asset_hr
+          ON sensor_rollups_hourly(organisation_id, asset_id, bucket_hour);
+      `);
+
+      target
+        .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)')
+        .run('003_phase2_pipeline', new Date().toISOString());
+    });
+
+    migrateV3();
+  }
 }
 
 export function getDb(): Database.Database {

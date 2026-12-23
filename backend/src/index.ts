@@ -21,6 +21,7 @@ import { weatherRouter } from './routes/weather';
 import { dashboardRouter } from './routes/dashboard';
 import { indiaIntelligenceRouter } from './routes/indiaIntelligence';
 import { authRouter, ensureAuthUsersSeeded, getAuthSecret, requireAuth } from './routes/auth';
+import { devicesRouter, ingestRouter } from './routes/devices';
 import { ensureDemoDataSeeded } from './seed';
 import { openApiSpec } from './openapi';
 import { startTelemetryListeners } from './services/telemetryStream';
@@ -106,6 +107,8 @@ const mountApiRoutes = (base: string) => {
   app.use(`${base}/health-scores`, requireAuth, healthRouter);
   app.use(`${base}/weather`, requireAuth, weatherRouter);
   app.use(`${base}/dashboard`, requireAuth, dashboardRouter);
+  app.use(`${base}/devices`, requireAuth, devicesRouter);
+  app.use(`${base}/ingest`, ingestRouter);
   app.use(`${base}/india`, indiaIntelligenceRouter);
   app.get(`${base}/openapi.json`, (_req, res) => res.json(openApiSpec));
 };

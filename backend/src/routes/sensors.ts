@@ -241,3 +241,24 @@ sensorsRouter.get('/:assetId/tapchanger', (req, res) => {
     data_mode: 'DEMO' 
   });
 });
+
+// GET hourly telemetry rollups for a tenant-scoped asset
+sensorsRouter.get('/:assetId/hourly', (req, res) => {
+  const db = getDb();
+  const orgId = getTenantId(req);
+  const owned = db
+    .prepare('SELECT asset_id FROM assets WHERE asset_id = ? AND organisation_id = ?')
+    .get(req.params.assetId, orgId);
+  if (!owned) return res.status(404).json({ error: 'Asset not found' });
+
+  const limit = Math.min(Number(req.query.limit) || 168, 720);
+  const rows = db
+    .prepare(
+      `SELECT * FROM sensor_rollups_hourly
+       WHERE organisation_id = ? AND asset_id = ?
+       ORDER BY bucket_hour DESC LIMIT ?`
+    )
+    .all(orgId, req.params.assetId, limit);
+
+  return res.json({ data: rows.reverse(), count: rows.length, retention_days: 90 });
+});

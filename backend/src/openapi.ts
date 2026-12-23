@@ -53,6 +53,13 @@ export const openApiSpec = {
     '/weather/regions': { get: { summary: 'Fetch aggregated weather for tenant regions', responses: { '200': { description: 'Regional weather' } } } },
     '/india/surgical-advisor/{assetId}/apply': { post: { summary: 'Dispatch preventive work order for tenant asset (ADMIN, OPERATOR)', responses: { '201': { description: 'Dispatched' }, '404': { description: 'Asset not found in organisation' } } } },
     '/sensors/ingest/batch': { post: { summary: 'Batch JSON/CSV telemetry ingestion (ADMIN, OPERATOR)', responses: { '201': { description: 'Ingested summary' }, '400': { description: 'Validation failed' } } } },
+    '/sensors/{assetId}/hourly': { get: { summary: 'Get hourly aggregated telemetry rollups for tenant asset', responses: { '200': { description: 'Hourly rollups' }, '404': { description: 'Asset not found in organisation' } } } },
+    '/devices': {
+      get: { summary: 'List registered devices for current organisation', responses: { '200': { description: 'Device list' } } },
+      post: { summary: 'Register device and issue one-time credential (ADMIN, OPERATOR)', responses: { '201': { description: 'Device created' }, '404': { description: 'Asset not found' } } },
+    },
+    '/devices/{deviceId}/revoke': { post: { summary: 'Revoke device credential immediately (ADMIN)', responses: { '200': { description: 'Revoked' } } } },
+    '/ingest/telemetry': { post: { summary: 'Per-device authenticated v1 telemetry envelope ingest (X-Device-Id + X-Device-Key)', security: [], responses: { '201': { description: 'Accepted' }, '200': { description: 'Duplicate ignored (idempotent)' }, '401': { description: 'Invalid credentials' }, '403': { description: 'Revoked or unauthorized asset' } } } },
     '/sensors/{assetId}': { get: { summary: 'Get time-series sensor readings for a tenant asset', responses: { '200': { description: 'Readings list' }, '404': { description: 'Asset not found in organisation' } } } },
     '/alerts': { get: { summary: 'List tenant-scoped alerts', responses: { '200': { description: 'Alerts list' } } } },
     '/alerts/{id}': { patch: { summary: 'Acknowledge or resolve alert in current organisation', responses: { '200': { description: 'Updated alert' }, '404': { description: 'Alert not found in organisation' } } } },

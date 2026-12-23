@@ -11,6 +11,7 @@ import {
 } from '../lib/totp';
 import { createRateLimiter, parseCookies } from '../middleware/security';
 import { validateBody } from '../middleware/validate';
+import { sendEmail } from '../services/mailer';
 
 export const authRouter = Router();
 
@@ -569,6 +570,11 @@ authRouter.post('/invitations', requireRole(['ADMIN']), validateBody(invitationS
   ).run(invitationId, orgId, email.toLowerCase(), role, tokenHash, actorId, expiresAt, now.toISOString());
 
   logSecurityEvent(actorId, 'INVITATION_CREATED', { invitation_id: invitationId, email: email.toLowerCase(), role }, orgId);
+  void sendEmail({
+    to: email.toLowerCase(),
+    subject: 'GridGuard AI — Organisation Invitation',
+    text: `You have been invited to join GridGuard AI as ${role}. Use your invitation token to accept before ${expiresAt}: ${rawToken}`,
+  });
   return res.status(201).json({
     data: { invitation_id: invitationId, organisation_id: orgId, email: email.toLowerCase(), role, expires_at: expiresAt },
     invite_token: rawToken,
@@ -594,6 +600,11 @@ authRouter.post('/password-reset/request', loginRateLimiter, validateBody(passwo
     ).run(resetId, user.id, tokenHash, expiresAt, now.toISOString());
 
     logSecurityEvent(user.id, 'PASSWORD_RESET_REQUESTED', { reset_id: resetId }, user.organisation_id || DEFAULT_ORG_ID);
+    void sendEmail({
+      to: email.toLowerCase(),
+      subject: 'GridGuard AI — Password Reset Request',
+      text: `Use this single-use token before ${expiresAt} to reset your password: ${rawToken}`,
+    });
   }
 
   return res.json({ status: 'ok', message: 'If an account matches that email, a reset link has been queued.' });
