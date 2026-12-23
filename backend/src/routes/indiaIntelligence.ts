@@ -1,7 +1,21 @@
 import { Router } from 'express';
 import { v4 as uuid } from 'uuid';
 import { getDb } from '../database';
-import { requireAuth, requireRole } from './auth';
+import { getActorId, getTenantId, requireAuth, requireRole } from './auth';
+import { validateBody } from '../middleware/validate';
+import { z } from 'zod';
+
+const surgicalApplySchema = z.object({
+  action_title: z.string().trim().max(300).optional(),
+  hours_gained: z.number().min(0).max(720).optional(),
+});
+
+const pilotRequestSchema = z.object({
+  org_name: z.string().trim().min(2).max(200),
+  segment: z.string().trim().max(120).optional(),
+  email: z.string().trim().email(),
+  dt_scale: z.string().trim().max(80).optional(),
+});
 
 export const indiaIntelligenceRouter = Router();
 
@@ -277,12 +291,14 @@ indiaIntelligenceRouter.get('/surgical-advisor', requireAuth, async (_req, res) 
   return res.json({ ...computeSurgicalAdvisorFallback(), source: 'backend-fallback' });
 });
 
-indiaIntelligenceRouter.post('/surgical-advisor/:assetId/apply', requireRole(['ADMIN', 'OPERATOR']), (req, res) => {
+indiaIntelligenceRouter.post('/surgical-advisor/:assetId/apply', requireRole(['ADMIN', 'OPERATOR']), validateBody(surgicalApplySchema), (req, res) => {
   const db = getDb();
+  const orgId = getTenantId(req);
+  const actorId = getActorId(req);
   const { assetId } = req.params;
-  const { action_title, hours_gained } = req.body || {};
+  const { action_title, hours_gained } = req.body;
 
-  const asset = db.prepare('SELECT asset_id, asset_name FROM assets WHERE asset_id = ?').get(assetId) as any;
+  const asset = db.prepare('SELECT asset_id, asset_name FROM assets WHERE asset_id = ? AND organisation_id = ?').get(assetId, orgId) as any;
   if (!asset) {
     return res.status(404).json({ error: 'Asset not found' });
   }
@@ -293,9 +309,9 @@ indiaIntelligenceRouter.post('/surgical-advisor/:assetId/apply', requireRole(['A
   }h margin gained)`;
 
   db.prepare(
-    `INSERT INTO work_orders (work_order_id, asset_id, type, priority, created_at, recommended_by, status, notes)
-     VALUES (?, ?, 'PREVENTIVE', 'HIGH', ?, 'INDIA_GRID_AI', 'NEW', ?)`
-  ).run(workOrderId, assetId, new Date().toISOString(), notes);
+    `INSERT INTO work_orders (work_order_id, organisation_id, asset_id, type, priority, created_at, recommended_by, status, notes)
+     VALUES (?, ?, ?, 'PREVENTIVE', 'HIGH', ?, ?, 'NEW', ?)`
+  ).run(workOrderId, orgId, assetId, new Date().toISOString(), actorId, notes);
 
   return res.status(201).json({
     work_order_id: workOrderId,
@@ -306,13 +322,9 @@ indiaIntelligenceRouter.post('/surgical-advisor/:assetId/apply', requireRole(['A
   });
 });
 
-indiaIntelligenceRouter.post('/pilot-requests', (req, res) => {
+indiaIntelligenceRouter.post('/pilot-requests', validateBody(pilotRequestSchema), (req, res) => {
   const db = getDb();
-  const { org_name, segment, email, dt_scale } = req.body || {};
-
-  if (!org_name || !email) {
-    return res.status(400).json({ error: 'org_name and email are required' });
-  }
+  const { org_name, segment, email, dt_scale } = req.body;
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS pilot_requests (

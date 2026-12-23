@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../database';
+import { getTenantId } from './auth';
 
 export const healthRouter = Router();
 
@@ -7,27 +8,30 @@ export const healthRouter = Router();
  * Condition Engine — computes health scores from sensor data and thresholds.
  * This is a deterministic rules-based engine, NOT an ML model.
  */
-function computeHealthScore(assetId: string): any {
+function computeHealthScore(assetId: string, orgId?: string): any {
   const db = getDb();
 
-  const asset = db.prepare('SELECT * FROM assets WHERE asset_id = ?').get(assetId) as any;
+  const asset = (orgId
+    ? db.prepare('SELECT * FROM assets WHERE asset_id = ? AND organisation_id = ?').get(assetId, orgId)
+    : db.prepare('SELECT * FROM assets WHERE asset_id = ?').get(assetId)) as any;
   if (!asset) return null;
+  const resolvedOrgId = orgId || asset.organisation_id;
 
   // Get latest sensor reading
   const latest = db.prepare(
-    'SELECT * FROM sensor_readings WHERE asset_id = ? ORDER BY timestamp DESC LIMIT 1'
-  ).get(assetId) as any;
+    'SELECT * FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? ORDER BY timestamp DESC LIMIT 1'
+  ).get(assetId, resolvedOrgId) as any;
 
   // Get thresholds for this asset type
   const thresholds = db.prepare(
-    'SELECT * FROM thresholds WHERE asset_type = ?'
-  ).all(asset.asset_type) as any[];
+    'SELECT * FROM thresholds WHERE asset_type = ? AND organisation_id = ?'
+  ).all(asset.asset_type, resolvedOrgId) as any[];
 
   // Get incident count (last 90 days)
   const ninetyDaysAgo = new Date(Date.now() - 90 * 86400_000).toISOString();
   const incidentCount = db.prepare(
-    'SELECT COUNT(*) as count FROM incidents WHERE asset_id = ? AND timestamp >= ?'
-  ).get(assetId, ninetyDaysAgo) as any;
+    'SELECT COUNT(*) as count FROM incidents WHERE asset_id = ? AND organisation_id = ? AND timestamp >= ?'
+  ).get(assetId, resolvedOrgId, ninetyDaysAgo) as any;
 
   const contributors: string[] = [];
   let sensorScore = 100;
@@ -130,36 +134,38 @@ function computeHealthScore(assetId: string): any {
 
 // GET health score for a specific asset (compute on demand)
 healthRouter.get('/:assetId', (req, res) => {
-  const result = computeHealthScore(req.params.assetId);
+  const orgId = getTenantId(req);
+  const result = computeHealthScore(req.params.assetId, orgId);
   if (!result) return res.status(404).json({ error: 'Asset not found' });
 
   // Cache the result
   const db = getDb();
   db.prepare(
-    `INSERT OR REPLACE INTO health_scores (asset_id, timestamp, overall_score, sensor_score, anomaly_score, maintenance_score, historical_score, age_score, contributors)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(result.asset_id, result.timestamp, result.overall_score, result.sensor_score, result.anomaly_score, result.maintenance_score, result.historical_score, result.age_score, result.contributors);
+    `INSERT OR REPLACE INTO health_scores (organisation_id, asset_id, timestamp, overall_score, sensor_score, anomaly_score, maintenance_score, historical_score, age_score, contributors)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(orgId, result.asset_id, result.timestamp, result.overall_score, result.sensor_score, result.anomaly_score, result.maintenance_score, result.historical_score, result.age_score, result.contributors);
 
   // Update asset health status
-  db.prepare('UPDATE assets SET health_status = ? WHERE asset_id = ?').run(result.health_status, result.asset_id);
+  db.prepare('UPDATE assets SET health_status = ? WHERE asset_id = ? AND organisation_id = ?').run(result.health_status, result.asset_id, orgId);
 
   res.json({ data: result, data_mode: 'DEMO' });
 });
 
 // POST compute health scores for all assets
-healthRouter.post('/compute-all', (_req, res) => {
+healthRouter.post('/compute-all', (req, res) => {
   const db = getDb();
-  const assets = db.prepare('SELECT asset_id FROM assets').all() as any[];
+  const orgId = getTenantId(req);
+  const assets = db.prepare('SELECT asset_id FROM assets WHERE organisation_id = ?').all(orgId) as any[];
   const results: any[] = [];
 
   for (const asset of assets) {
-    const score = computeHealthScore(asset.asset_id);
+    const score = computeHealthScore(asset.asset_id, orgId);
     if (score) {
       db.prepare(
-        `INSERT OR REPLACE INTO health_scores (asset_id, timestamp, overall_score, sensor_score, anomaly_score, maintenance_score, historical_score, age_score, contributors)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(score.asset_id, score.timestamp, score.overall_score, score.sensor_score, score.anomaly_score, score.maintenance_score, score.historical_score, score.age_score, score.contributors);
-      db.prepare('UPDATE assets SET health_status = ? WHERE asset_id = ?').run(score.health_status, score.asset_id);
+        `INSERT OR REPLACE INTO health_scores (organisation_id, asset_id, timestamp, overall_score, sensor_score, anomaly_score, maintenance_score, historical_score, age_score, contributors)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(orgId, score.asset_id, score.timestamp, score.overall_score, score.sensor_score, score.anomaly_score, score.maintenance_score, score.historical_score, score.age_score, score.contributors);
+      db.prepare('UPDATE assets SET health_status = ? WHERE asset_id = ? AND organisation_id = ?').run(score.health_status, score.asset_id, orgId);
       results.push(score);
     }
   }

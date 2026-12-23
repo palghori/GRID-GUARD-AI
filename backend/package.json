@@ -7,7 +7,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "seed": "tsx src/seed.ts",
-    "test": "DB_PATH=:memory: tsx --test tests/tenant-isolation.test.ts"
+    "test": "DB_PATH=:memory: tsx --test tests/tenant-isolation.test.ts tests/auth-flows.test.ts"
   },
   "dependencies": {
     "@types/better-sqlite3": "^7.6.12",

@@ -2,6 +2,13 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { z } from 'zod';
 import { DEFAULT_ORG_ID, getDb } from '../database';
+import {
+  buildOtpAuthUri,
+  decryptAtRest,
+  encryptAtRest,
+  generateTotpSecret,
+  verifyTotpCode,
+} from '../lib/totp';
 import { createRateLimiter, parseCookies } from '../middleware/security';
 import { validateBody } from '../middleware/validate';
 
@@ -42,6 +49,7 @@ export function getActorId(req: Request): string {
 const loginSchema = z.object({
   email: z.string().trim().email('Valid email is required.'),
   password: z.string().min(1, 'Password is required.'),
+  totp_code: z.string().trim().optional(),
 });
 
 const invitationSchema = z.object({
@@ -49,8 +57,29 @@ const invitationSchema = z.object({
   role: z.enum(['ADMIN', 'OPERATOR', 'FIELD_ENGINEER']),
 });
 
+const acceptInvitationSchema = z.object({
+  token: z.string().trim().min(16, 'Valid invitation token is required.'),
+  name: z.string().trim().min(2, 'Name is required.').max(120),
+  password: z.string().min(10, 'Password must be at least 10 characters.'),
+  region: z.string().trim().max(120).optional(),
+});
+
 const passwordResetRequestSchema = z.object({
   email: z.string().trim().email('Valid email is required.'),
+});
+
+const passwordResetConfirmSchema = z.object({
+  token: z.string().trim().min(16, 'Valid reset token is required.'),
+  new_password: z.string().min(10, 'New password must be at least 10 characters.'),
+});
+
+const mfaVerifySchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit authenticator code.'),
+});
+
+const mfaDisableSchema = z.object({
+  password: z.string().min(1, 'Password is required.'),
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit authenticator code.'),
 });
 
 const loginRateLimiter = createRateLimiter({
@@ -227,6 +256,21 @@ export function ensureAuthUsersSeeded(): void {
   } catch {
     // Column already exists
   }
+  try {
+    db.exec('ALTER TABLE users ADD COLUMN mfa_enabled INTEGER NOT NULL DEFAULT 0');
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec('ALTER TABLE users ADD COLUMN mfa_secret_enc TEXT');
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec('ALTER TABLE users ADD COLUMN mfa_pending_secret_enc TEXT');
+  } catch {
+    // Column already exists
+  }
   db.prepare(`UPDATE users SET organisation_id = ? WHERE organisation_id IS NULL OR organisation_id = ''`).run(DEFAULT_ORG_ID);
   db.prepare(`UPDATE sessions SET organisation_id = ? WHERE organisation_id IS NULL OR organisation_id = ''`).run(DEFAULT_ORG_ID);
 
@@ -280,7 +324,7 @@ export function requireRole(allowedRoles: UserRole[]) {
 authRouter.post('/login', loginRateLimiter, validateBody(loginSchema), (req, res) => {
   ensureAuthUsersSeeded();
   const db = getDb();
-  const { email, password } = req.body;
+  const { email, password, totp_code } = req.body;
 
   const row = db.prepare('SELECT * FROM users WHERE lower(email) = lower(?)').get(String(email).trim()) as any;
   if (!row || !verifyPassword(String(password), row.password_hash)) {
@@ -289,6 +333,23 @@ authRouter.post('/login', loginRateLimiter, validateBody(loginSchema), (req, res
   }
 
   const orgId = row.organisation_id || DEFAULT_ORG_ID;
+  if (Number(row.mfa_enabled) === 1) {
+    if (!totp_code) {
+      return res.status(401).json({ error: 'MFA code required.', mfa_required: true });
+    }
+    let mfaValid = false;
+    try {
+      const secret = decryptAtRest(row.mfa_secret_enc, getAuthSecret());
+      mfaValid = verifyTotpCode(secret, String(totp_code));
+    } catch {
+      mfaValid = false;
+    }
+    if (!mfaValid) {
+      logSecurityEvent(row.id, 'LOGIN_MFA_FAILED', { ip: req.ip }, orgId);
+      return res.status(401).json({ error: 'Invalid MFA code.', mfa_required: true });
+    }
+  }
+
   const sid = `SES-${crypto.randomBytes(16).toString('hex')}`;
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
@@ -536,4 +597,161 @@ authRouter.post('/password-reset/request', loginRateLimiter, validateBody(passwo
   }
 
   return res.json({ status: 'ok', message: 'If an account matches that email, a reset link has been queued.' });
+});
+
+authRouter.post('/password-reset/confirm', loginRateLimiter, validateBody(passwordResetConfirmSchema), (req, res) => {
+  const db = getDb();
+  const { token, new_password } = req.body;
+  const tokenHash = crypto.createHash('sha256').update(String(token)).digest('hex');
+  const resetRow = db
+    .prepare('SELECT * FROM password_resets WHERE token_hash = ?')
+    .get(tokenHash) as any;
+
+  if (!resetRow || resetRow.used_at || new Date(resetRow.expires_at).getTime() < Date.now()) {
+    return res.status(400).json({ error: 'Invalid or expired password reset token.' });
+  }
+
+  const user = db.prepare('SELECT id, organisation_id FROM users WHERE id = ?').get(resetRow.user_id) as any;
+  if (!user) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+
+  const now = new Date().toISOString();
+  const newHash = hashPassword(String(new_password));
+  const tx = db.transaction(() => {
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, user.id);
+    db.prepare('UPDATE password_resets SET used_at = ? WHERE reset_id = ?').run(now, resetRow.reset_id);
+    db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(now, user.id);
+  });
+  tx();
+
+  clearSessionCookie(res, req);
+  logSecurityEvent(user.id, 'PASSWORD_RESET_COMPLETED', { reset_id: resetRow.reset_id }, user.organisation_id || DEFAULT_ORG_ID);
+  return res.json({ status: 'password_updated' });
+});
+
+// ─── Accept Invitation (joins inviting organisation & role) ─────────
+authRouter.post('/invitations/accept', loginRateLimiter, validateBody(acceptInvitationSchema), (req, res) => {
+  const db = getDb();
+  const { token, name, password, region } = req.body;
+  const tokenHash = crypto.createHash('sha256').update(String(token)).digest('hex');
+  const invite = db
+    .prepare('SELECT * FROM invitations WHERE token_hash = ?')
+    .get(tokenHash) as any;
+
+  if (!invite || invite.accepted_at || new Date(invite.expires_at).getTime() < Date.now()) {
+    return res.status(400).json({ error: 'Invalid or expired invitation token.' });
+  }
+
+  const existingUser = db.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').get(invite.email);
+  if (existingUser) {
+    return res.status(409).json({ error: 'An account with this email already exists.' });
+  }
+
+  const userId = `USR-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+  const now = new Date().toISOString();
+  const passwordHash = hashPassword(String(password));
+
+  const tx = db.transaction(() => {
+    db.prepare(
+      `INSERT INTO users (id, organisation_id, name, email, password_hash, role, region, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(userId, invite.organisation_id, name, invite.email, passwordHash, invite.role, region || 'Assigned Circle', now);
+    db.prepare('UPDATE invitations SET accepted_at = ? WHERE invitation_id = ?').run(now, invite.invitation_id);
+  });
+  tx();
+
+  logSecurityEvent(
+    userId,
+    'INVITATION_ACCEPTED',
+    { invitation_id: invite.invitation_id, role: invite.role },
+    invite.organisation_id
+  );
+  return res.status(201).json({
+    user: {
+      id: userId,
+      organisation_id: invite.organisation_id,
+      name,
+      email: invite.email,
+      role: invite.role,
+      region: region || 'Assigned Circle',
+    },
+  });
+});
+
+// ─── TOTP MFA Enrollment & Verification (RFC 6238) ──────────────────
+authRouter.post('/mfa/setup', requireAuth, (req, res) => {
+  const db = getDb();
+  const currentUser = (req as any).user as AuthUser & { sid: string };
+  const secret = generateTotpSecret();
+  const enc = encryptAtRest(secret, getAuthSecret());
+
+  db.prepare('UPDATE users SET mfa_pending_secret_enc = ? WHERE id = ? AND organisation_id = ?').run(
+    enc,
+    currentUser.id,
+    currentUser.organisation_id || DEFAULT_ORG_ID
+  );
+
+  logSecurityEvent(currentUser.id, 'MFA_SETUP_STARTED', {}, currentUser.organisation_id || DEFAULT_ORG_ID);
+  return res.json({
+    secret,
+    otpauth_uri: buildOtpAuthUri(secret, currentUser.email),
+  });
+});
+
+authRouter.post('/mfa/verify', requireAuth, validateBody(mfaVerifySchema), (req, res) => {
+  const db = getDb();
+  const currentUser = (req as any).user as AuthUser & { sid: string };
+  const row = db
+    .prepare('SELECT mfa_pending_secret_enc FROM users WHERE id = ? AND organisation_id = ?')
+    .get(currentUser.id, currentUser.organisation_id || DEFAULT_ORG_ID) as any;
+
+  if (!row?.mfa_pending_secret_enc) {
+    return res.status(400).json({ error: 'No pending MFA setup found. Call /auth/mfa/setup first.' });
+  }
+
+  let secret = '';
+  try {
+    secret = decryptAtRest(row.mfa_pending_secret_enc, getAuthSecret());
+  } catch {
+    return res.status(500).json({ error: 'Failed to decrypt pending MFA secret.' });
+  }
+
+  if (!verifyTotpCode(secret, String(req.body.code))) {
+    return res.status(400).json({ error: 'Invalid 6-digit verification code.' });
+  }
+
+  db.prepare(
+    'UPDATE users SET mfa_enabled = 1, mfa_secret_enc = mfa_pending_secret_enc, mfa_pending_secret_enc = NULL WHERE id = ? AND organisation_id = ?'
+  ).run(currentUser.id, currentUser.organisation_id || DEFAULT_ORG_ID);
+
+  logSecurityEvent(currentUser.id, 'MFA_ENABLED', {}, currentUser.organisation_id || DEFAULT_ORG_ID);
+  return res.json({ status: 'mfa_enabled', mfa_enabled: true });
+});
+
+authRouter.post('/mfa/disable', requireAuth, validateBody(mfaDisableSchema), (req, res) => {
+  const db = getDb();
+  const currentUser = (req as any).user as AuthUser & { sid: string };
+  const row = db
+    .prepare('SELECT password_hash, mfa_enabled, mfa_secret_enc FROM users WHERE id = ? AND organisation_id = ?')
+    .get(currentUser.id, currentUser.organisation_id || DEFAULT_ORG_ID) as any;
+
+  if (!row || !verifyPassword(String(req.body.password), row.password_hash)) {
+    return res.status(401).json({ error: 'Invalid password.' });
+  }
+  if (Number(row.mfa_enabled) !== 1 || !row.mfa_secret_enc) {
+    return res.status(400).json({ error: 'MFA is not currently enabled.' });
+  }
+
+  const secret = decryptAtRest(row.mfa_secret_enc, getAuthSecret());
+  if (!verifyTotpCode(secret, String(req.body.code))) {
+    return res.status(401).json({ error: 'Invalid 6-digit MFA code.' });
+  }
+
+  db.prepare(
+    'UPDATE users SET mfa_enabled = 0, mfa_secret_enc = NULL, mfa_pending_secret_enc = NULL WHERE id = ? AND organisation_id = ?'
+  ).run(currentUser.id, currentUser.organisation_id || DEFAULT_ORG_ID);
+
+  logSecurityEvent(currentUser.id, 'MFA_DISABLED', {}, currentUser.organisation_id || DEFAULT_ORG_ID);
+  return res.json({ status: 'mfa_disabled', mfa_enabled: false });
 });

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../database';
+import { getTenantId } from './auth';
 
 export const weatherRouter = Router();
 
@@ -44,7 +45,8 @@ async function fetchLiveWeather(lat: number, lng: number): Promise<WeatherData |
 // GET weather for an asset by coordinates
 weatherRouter.get('/asset/:assetId', async (req, res) => {
   const db = getDb();
-  const asset = db.prepare('SELECT latitude, longitude, region FROM assets WHERE asset_id = ?').get(req.params.assetId) as any;
+  const orgId = getTenantId(req);
+  const asset = db.prepare('SELECT latitude, longitude, region FROM assets WHERE asset_id = ? AND organisation_id = ?').get(req.params.assetId, orgId) as any;
   if (!asset) return res.status(404).json({ error: 'Asset not found' });
 
   // Try live weather
@@ -93,11 +95,11 @@ weatherRouter.get('/asset/:assetId', async (req, res) => {
 });
 
 // GET weather for all regions (aggregated)
-weatherRouter.get('/regions', async (_req, res) => {
+weatherRouter.get('/regions', async (req, res) => {
   const db = getDb();
   const regions = db.prepare(
-    'SELECT DISTINCT region, AVG(latitude) as lat, AVG(longitude) as lng FROM assets GROUP BY region'
-  ).all() as any[];
+    'SELECT DISTINCT region, AVG(latitude) as lat, AVG(longitude) as lng FROM assets WHERE organisation_id = ? GROUP BY region'
+  ).all(getTenantId(req)) as any[];
 
   const results = [];
   for (const region of regions) {
