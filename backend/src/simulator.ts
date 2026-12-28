@@ -181,19 +181,19 @@ export async function runSoakTest(opts: SoakOptions): Promise<SoakSummary> {
   let duplicate = 0;
   let failed = 0;
 
-  const processInChunks = async <T,>(items: T[], fn: (item: T) => Promise<void>) => {
+  const processInChunks = async <T,>(items: T[], fn: (item: T, index: number) => Promise<void>) => {
     for (let i = 0; i < items.length; i += concurrency) {
-      await Promise.all(items.slice(i, i + concurrency).map(fn));
+      await Promise.all(items.slice(i, i + concurrency).map((item, offset) => fn(item, i + offset)));
     }
   };
 
   for (let tick = 0; tick < opts.ticks; tick++) {
     const isFinalTick = tick === opts.ticks - 1;
-    await processInChunks(opts.devices, async (device) => {
+    await processInChunks(opts.devices, async (device, deviceIdx) => {
       const nextSeq = (seqByDevice.get(device.device_id) ?? startSeq) + 1;
       seqByDevice.set(device.device_id, nextSeq);
 
-      const chosen = device.scenario ?? scenarios[(nextSeq + tick) % scenarios.length];
+      const chosen = device.scenario ?? scenarios[(nextSeq + deviceIdx + tick) % scenarios.length];
       const envelope = buildScenarioEnvelope(
         chosen,
         device.device_id,
@@ -204,7 +204,8 @@ export async function runSoakTest(opts: SoakOptions): Promise<SoakSummary> {
       generated += 1;
 
       const buf = buffers.get(device.device_id)!;
-      const forceOffline = !isFinalTick && ((nextSeq * 2654435761) >>> 0) / 0xffffffff < disconnectRate;
+      const hash = (Math.imul(nextSeq ^ Math.imul(deviceIdx + 1, 0x9e3779b1), 0x85ebca6b) >>> 0) / 0x100000000;
+      const forceOffline = !isFinalTick && hash < disconnectRate;
 
       if (forceOffline) {
         buf.push(envelope);
