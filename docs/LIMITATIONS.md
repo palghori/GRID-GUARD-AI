@@ -19,8 +19,8 @@ This document accurately reflects the current capabilities and limitations of th
 - Geographic coordinates are **fictional** and do not represent real utility locations
 - Weather data may be live (Open-Meteo) when reachable, applied to fictional asset locations
 - ROI calculator outputs (including the 45%–56% burnout reduction range) are **illustrative assumptions**, not measured customer results
-- Database storage is currently single-node **SQLite** (local) / **Cloudflare D1** (live proxy), not PostgreSQL + TimescaleDB
-- Data is currently **multi-tenant in Express** (`organisation_id` enforced on all core operational APIs with automated isolation tests), while the temporary Cloudflare Worker proxy remains single-tenant until retired
+- Database storage is currently single-node **SQLite** (local & temporary Render free tier), not PostgreSQL + TimescaleDB
+- Data is **multi-tenant in Express** (`organisation_id` enforced on all core operational APIs with automated isolation tests)
 
 ## ML Limitations
 - Models are trained on **synthetic demo data** only (`v0.1.0-demo`)
@@ -55,4 +55,4 @@ This document accurately reflects the current capabilities and limitations of th
 - No live managed PostgreSQL + TimescaleDB cluster or MQTT broker (EMQX/Mosquitto) connected yet (Express runs locally on SQLite with versioned migrations; SQL migrations `001`–`003` for Postgres + RLS are ready to apply)
 - No encryption of database files at rest beyond host/provider defaults
 - No independent penetration test, SBOM, daily tested backup/restore drills, or centralized production monitoring
-- Duplicate temporary Cloudflare Worker API (`cloudflare-worker/worker.js`) remains deployed only until the Express backend is hosted reliably in production
+- Current Render hosting runs in Oregon (US West) on ephemeral free-tier disk; move to an India region with managed PostgreSQL + TimescaleDB for regulated DISCOM pilots

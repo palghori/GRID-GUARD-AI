@@ -139,7 +139,7 @@ Passwords are never stored in the repository. Set `DEMO_USER_PASSWORD` in `.env`
 | Service | Platform | URL |
 |---|---|---|
 | **Frontend (Next.js App)** | Cloudflare Pages | https://grid-guard-ai.pages.dev |
-| **Backend API (Temporary Worker + D1)** | Cloudflare Workers | https://gridguard-api.palghori1.workers.dev (retire once Express is deployed) |
+| **Backend API (Express + SQLite)** | Render (`Oregon`) | https://grid-guard-ai-4pgm.onrender.com |
 
 ---
 
