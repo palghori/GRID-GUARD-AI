@@ -7,6 +7,36 @@ export type SimulatorScenario =
   | 'sensor_failure'
   | 'lost_connection';
 
+export interface SoakDevice {
+  device_id: string;
+  asset_id: string;
+  device_key: string;
+  scenario?: SimulatorScenario;
+}
+
+export interface SoakOptions {
+  ingestUrl: string;
+  devices: SoakDevice[];
+  ticks: number;
+  disconnectRate?: number; // probability (0..1) a device buffers offline for a tick
+  concurrency?: number;
+  startSeq?: number;
+  tickDelayMs?: number;
+}
+
+export interface SoakSummary {
+  devices: number;
+  ticks: number;
+  generated: number;
+  buffered_offline: number;
+  replayed: number;
+  accepted: number;
+  duplicate: number;
+  failed: number;
+  lost: number;
+  duration_ms: number;
+}
+
 export function buildScenarioEnvelope(
   scenario: SimulatorScenario,
   deviceId: string,
@@ -94,29 +124,156 @@ export async function sendEnvelopeBatch(
   let failed = 0;
 
   for (const env of envelopes) {
-    const res = await fetch(ingestUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Device-Id': env.device_id,
-        'X-Device-Key': deviceKey,
-      },
-      body: JSON.stringify(env),
-    });
-    if (!res.ok) {
+    try {
+      const res = await fetch(ingestUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Device-Id': env.device_id,
+          'X-Device-Key': deviceKey,
+        },
+        body: JSON.stringify(env),
+      });
+      if (!res.ok) {
+        failed += 1;
+        continue;
+      }
+      const json = (await res.json()) as { status?: string };
+      if (json.status === 'accepted') accepted += 1;
+      else if (json.status === 'duplicate') duplicate += 1;
+    } catch {
       failed += 1;
-      continue;
     }
-    const json = (await res.json()) as { status?: string };
-    if (json.status === 'accepted') accepted += 1;
-    else if (json.status === 'duplicate') duplicate += 1;
   }
 
   return { accepted, duplicate, failed };
 }
 
+/**
+ * Multi-device soak-test runner (supports 500+ simulated transformers).
+ * Simulates periodic forced disconnects by buffering frames per device and
+ * replaying them on reconnect, reporting exact lost-reading accounting.
+ */
+export async function runSoakTest(opts: SoakOptions): Promise<SoakSummary> {
+  const startedAt = Date.now();
+  const disconnectRate = Math.max(0, Math.min(1, opts.disconnectRate ?? 0.1));
+  const concurrency = Math.max(1, opts.concurrency ?? 25);
+  const startSeq = opts.startSeq ?? Math.floor(Date.now() / 1000) * 10;
+  const scenarios: SimulatorScenario[] = [
+    'normal_load',
+    'normal_load',
+    'overload',
+    'phase_unbalance',
+    'sensor_failure',
+  ];
+
+  const buffers = new Map<string, TelemetryEnvelope[]>();
+  const seqByDevice = new Map<string, number>();
+  for (const d of opts.devices) {
+    buffers.set(d.device_id, []);
+    seqByDevice.set(d.device_id, startSeq);
+  }
+
+  let generated = 0;
+  let bufferedOffline = 0;
+  let replayed = 0;
+  let accepted = 0;
+  let duplicate = 0;
+  let failed = 0;
+
+  const processInChunks = async <T,>(items: T[], fn: (item: T) => Promise<void>) => {
+    for (let i = 0; i < items.length; i += concurrency) {
+      await Promise.all(items.slice(i, i + concurrency).map(fn));
+    }
+  };
+
+  for (let tick = 0; tick < opts.ticks; tick++) {
+    const isFinalTick = tick === opts.ticks - 1;
+    await processInChunks(opts.devices, async (device) => {
+      const nextSeq = (seqByDevice.get(device.device_id) ?? startSeq) + 1;
+      seqByDevice.set(device.device_id, nextSeq);
+
+      const chosen = device.scenario ?? scenarios[(nextSeq + tick) % scenarios.length];
+      const envelope = buildScenarioEnvelope(
+        chosen,
+        device.device_id,
+        device.asset_id,
+        nextSeq,
+        new Date(startedAt + tick * 60_000).toISOString()
+      );
+      generated += 1;
+
+      const buf = buffers.get(device.device_id)!;
+      const forceOffline = !isFinalTick && ((nextSeq * 2654435761) >>> 0) / 0xffffffff < disconnectRate;
+
+      if (forceOffline) {
+        buf.push(envelope);
+        bufferedOffline += 1;
+        return;
+      }
+
+      const toSend = buf.length > 0 ? [...buf, envelope] : [envelope];
+      if (buf.length > 0) {
+        replayed += buf.length;
+        buf.length = 0;
+      }
+
+      const res = await sendEnvelopeBatch(opts.ingestUrl, device.device_key, toSend);
+      accepted += res.accepted;
+      duplicate += res.duplicate;
+      failed += res.failed;
+    });
+
+    if (!isFinalTick && opts.tickDelayMs && opts.tickDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, opts.tickDelayMs));
+    }
+  }
+
+  // Final flush ensures zero readings remain stuck in offline buffers
+  const remainingBuffered = Array.from(buffers.values()).reduce((sum, b) => sum + b.length, 0);
+  const lost = remainingBuffered + failed;
+
+  return {
+    devices: opts.devices.length,
+    ticks: opts.ticks,
+    generated,
+    buffered_offline: bufferedOffline,
+    replayed,
+    accepted,
+    duplicate,
+    failed,
+    lost,
+    duration_ms: Date.now() - startedAt,
+  };
+}
+
 async function runCli() {
   const apiBase = (process.env.API_URL || 'http://localhost:4000').replace(/\/$/, '');
+  const mode = (process.env.SIM_MODE || (process.argv.includes('--soak') ? 'soak' : 'single')).toLowerCase();
+
+  if (mode === 'soak') {
+    const manifestPath = process.env.SIM_DEVICES_FILE;
+    if (!manifestPath) {
+      console.error(
+        'Usage (soak): SIM_MODE=soak SIM_DEVICES_FILE=./devices.json [SIM_TICKS=10] [SIM_DISCONNECT_RATE=0.1] [SIM_CONCURRENCY=25] npm run simulate:soak'
+      );
+      process.exit(1);
+    }
+    const fs = await import('fs');
+    const devices = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as SoakDevice[];
+    const summary = await runSoakTest({
+      ingestUrl: `${apiBase}/api/v1/ingest/telemetry`,
+      devices: devices.slice(0, Number(process.env.SIM_DEVICE_COUNT || 500)),
+      ticks: Math.max(1, Number(process.env.SIM_TICKS || 10)),
+      disconnectRate: Number(process.env.SIM_DISCONNECT_RATE || 0.1),
+      concurrency: Number(process.env.SIM_CONCURRENCY || 25),
+      tickDelayMs: Number(process.env.SIM_TICK_DELAY_MS || 0),
+    });
+    console.log('[SIM-SOAK]', JSON.stringify(summary, null, 2));
+    if (summary.lost > 0) process.exit(1);
+    return;
+  }
+
   const deviceId = process.env.DEVICE_ID || '';
   const deviceKey = process.env.DEVICE_KEY || '';
   const assetId = process.env.ASSET_ID || '';
@@ -139,7 +296,6 @@ async function runCli() {
     )
   );
 
-  // If simulating lost_connection, buffer offline and replay the full batch once reconnected
   const summary = await sendEnvelopeBatch(`${apiBase}/api/v1/ingest/telemetry`, deviceKey, buffer);
   console.log(`[SIM] scenario=${scenario} sent=${buffer.length}`, summary);
 }

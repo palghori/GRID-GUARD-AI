@@ -25,6 +25,7 @@ import { devicesRouter, ingestRouter } from './routes/devices';
 import { ensureDemoDataSeeded } from './seed';
 import { openApiSpec } from './openapi';
 import { startTelemetryListeners } from './services/telemetryStream';
+import { startMaintenanceSchedulers, stopMaintenanceSchedulers } from './services/maintenance';
 import {
   createRateLimiter,
   decryptEncryptedBody,
@@ -154,11 +155,13 @@ app.listen(PORT, () => {
   console.log(`   📊 API: http://localhost:${PORT}/api/status`);
   console.log(`   🔌 Mode: LIVE + RBAC\n`);
   startTelemetryListeners();
+  startMaintenanceSchedulers();
 });
 
 // Graceful shutdown
 process.on('SIGINT', () => {
   console.log('\n🛑 Shutting down...');
+  stopMaintenanceSchedulers();
   closeDb();
   process.exit(0);
 });

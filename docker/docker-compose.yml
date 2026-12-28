@@ -1,12 +1,61 @@
 services:
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-gridguard}
+      - POSTGRES_USER=${POSTGRES_USER:-gridguard}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env before running docker compose}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+      - ../backend/db/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gridguard} -d ${POSTGRES_DB:-gridguard}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    healthcheck:
+      test: ["CMD-SHELL", "pidof mosquitto || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1000"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   ml-service:
     build:
       context: ..
       dockerfile: docker/Dockerfile.ml
+    restart: unless-stopped
     ports:
       - "8000:8000"
     environment:
       - DB_PATH=/app/data/gridguard.db
+      - DATABASE_URL=${DATABASE_URL:-}
     volumes:
       - ../data:/app/data
     healthcheck:
@@ -19,19 +68,35 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.backend
+    restart: unless-stopped
     ports:
       - "4000:4000"
     environment:
       - PORT=4000
       - DB_PATH=/app/data/gridguard.db
+      - DATABASE_URL=${DATABASE_URL:-}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+      - MQTT_URL=${MQTT_URL:-mqtt://mosquitto:1883}
       - ML_SERVICE_URL=http://ml-service:8000
       - FRONTEND_URL=http://localhost:3005
       - AUTH_SECRET=${AUTH_SECRET:?Set AUTH_SECRET in .env before running docker compose}
       - DEMO_USER_PASSWORD=${DEMO_USER_PASSWORD:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - EMAIL_FROM=${EMAIL_FROM:-}
+      - MAINTENANCE_ENABLED=${MAINTENANCE_ENABLED:-true}
+      - RAW_RETENTION_DAYS=${RAW_RETENTION_DAYS:-90}
+      - DEVICE_OFFLINE_MINUTES=${DEVICE_OFFLINE_MINUTES:-15}
     volumes:
       - ../data:/app/data
     depends_on:
-      - ml-service
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+      ml-service:
+        condition: service_started
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
@@ -42,9 +107,16 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.frontend
+    restart: unless-stopped
     ports:
       - "3005:3005"
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:4000
     depends_on:
       - backend
+
+volumes:
+  timescale_data:
+  mosquitto_data:
+  mosquitto_log:
+  redis_data:

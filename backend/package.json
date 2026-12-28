@@ -8,7 +8,9 @@
     "start": "node dist/index.js",
     "seed": "tsx src/seed.ts",
     "simulate": "tsx src/simulator.ts",
-    "test": "DB_PATH=:memory: tsx --test tests/tenant-isolation.test.ts tests/auth-flows.test.ts tests/telemetry-pipeline.test.ts"
+    "simulate:soak": "SIM_MODE=soak tsx src/simulator.ts",
+    "maintenance": "tsx src/services/maintenance.ts",
+    "test": "DB_PATH=:memory: tsx --test tests/tenant-isolation.test.ts tests/auth-flows.test.ts tests/telemetry-pipeline.test.ts tests/infra-and-soak.test.ts"
   },
   "dependencies": {
     "@types/better-sqlite3": "^7.6.12",
