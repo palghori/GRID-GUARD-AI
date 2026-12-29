@@ -66,13 +66,54 @@ export async function processMqttTelemetryMessage(
 
 let activeMqttClient: any = null;
 
+export interface MqttWorkerStatus {
+  enabled: boolean;
+  connected: boolean;
+  broker_host: string | null;
+  topic_filter: string;
+  messages_processed: number;
+  last_message_at: string | null;
+  last_error: string | null;
+}
+
+const TOPIC_FILTER = 'gridguard/+/devices/+/telemetry';
+
+const workerState: MqttWorkerStatus = {
+  enabled: false,
+  connected: false,
+  broker_host: null,
+  topic_filter: TOPIC_FILTER,
+  messages_processed: 0,
+  last_message_at: null,
+  last_error: null,
+};
+
+function parseBrokerHost(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).host || null;
+  } catch {
+    return null;
+  }
+}
+
+export function getMqttWorkerStatus(): MqttWorkerStatus {
+  return { ...workerState };
+}
+
 /**
  * Starts the MQTT-over-TLS ingestion worker when MQTT_URL is configured.
  * Uses dynamic `require('mqtt')` so environments without the `mqtt` package still build cleanly.
  */
 export function startMqttWorker(): void {
   const mqttUrl = process.env.MQTT_URL?.trim();
-  if (!mqttUrl || process.env.MQTT_WORKER_ENABLED !== 'true') {
+  const enabled = Boolean(mqttUrl && process.env.MQTT_WORKER_ENABLED === 'true');
+  workerState.enabled = enabled;
+  workerState.broker_host = enabled ? parseBrokerHost(mqttUrl) : null;
+  workerState.connected = false;
+  workerState.last_error = null;
+
+  if (!enabled || !mqttUrl) {
     return;
   }
 
@@ -80,32 +121,53 @@ export function startMqttWorker(): void {
   try {
     mqtt = require('mqtt');
   } catch {
+    workerState.last_error = 'Package "mqtt" is not installed.';
     console.warn('[MQTT] MQTT_WORKER_ENABLED=true but package "mqtt" is not installed. Run `npm install mqtt` in backend/.');
     return;
   }
 
+  const isTls = /^mqtts:\/\//i.test(mqttUrl);
   activeMqttClient = mqtt.connect(mqttUrl, {
+    clientId: process.env.MQTT_CLIENT_ID || `gridguard-backend-${process.pid}`,
     username: process.env.MQTT_USERNAME || undefined,
     password: process.env.MQTT_PASSWORD || undefined,
     reconnectPeriod: 5000,
+    ...(isTls ? { rejectUnauthorized: true } : {}),
   });
 
   activeMqttClient.on('connect', () => {
-    console.log(`[MQTT] Connected to ${mqttUrl}; subscribing to gridguard/+/devices/+/telemetry`);
-    activeMqttClient.subscribe('gridguard/+/devices/+/telemetry', { qos: 1 });
+    workerState.connected = true;
+    workerState.last_error = null;
+    console.log(`[MQTT] Connected to ${workerState.broker_host}; subscribing to ${TOPIC_FILTER}`);
+    activeMqttClient.subscribe(TOPIC_FILTER, { qos: 1 });
+  });
+
+  activeMqttClient.on('close', () => {
+    workerState.connected = false;
+  });
+
+  activeMqttClient.on('offline', () => {
+    workerState.connected = false;
   });
 
   activeMqttClient.on('message', (topic: string, payload: Buffer) => {
     void processMqttTelemetryMessage(topic, payload)
       .then((res) => {
+        workerState.messages_processed += 1;
+        workerState.last_message_at = new Date().toISOString();
         if (res.httpStatus >= 400) {
           console.warn(`[MQTT] Rejected frame on ${topic}: HTTP ${res.httpStatus}`, res.body);
         }
       })
-      .catch((err) => console.error(`[MQTT] Error processing ${topic}:`, err));
+      .catch((err) => {
+        workerState.last_error = err instanceof Error ? err.message : 'Message handler error';
+        console.error(`[MQTT] Error processing ${topic}:`, err);
+      });
   });
 
   activeMqttClient.on('error', (err: Error) => {
+    workerState.connected = false;
+    workerState.last_error = err.message;
     console.error('[MQTT] Broker error:', err.message);
   });
 }
@@ -115,4 +177,5 @@ export function stopMqttWorker(): void {
     activeMqttClient.end(true);
     activeMqttClient = null;
   }
+  workerState.connected = false;
 }

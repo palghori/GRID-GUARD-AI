@@ -11,7 +11,7 @@ process.env.DEMO_USER_PASSWORD = 'test-only-seed-password';
 import { initializeDatabase, getDb, closeDb } from '../src/database';
 import { authRouter, ensureAuthUsersSeeded, requireAuth } from '../src/routes/auth';
 import { devicesRouter } from '../src/routes/devices';
-import { parseMqttTopic, processMqttTelemetryMessage } from '../src/services/mqttWorker';
+import { getMqttWorkerStatus, parseMqttTopic, processMqttTelemetryMessage } from '../src/services/mqttWorker';
 import { buildScenarioEnvelope } from '../src/simulator';
 
 let server: http.Server;
@@ -128,4 +128,11 @@ test('GET /api/v1/devices/health reports tenant-scoped pipeline metrics', async 
   assert.equal(json.readings_last_24h, 2);
   assert.equal(json.bad_readings_last_24h, 1);
   assert.ok(json.hourly_rollups_total >= 1);
+});
+
+test('getMqttWorkerStatus exposes safe non-secret state', () => {
+  const status = getMqttWorkerStatus();
+  assert.equal(status.topic_filter, 'gridguard/+/devices/+/telemetry');
+  assert.equal('password' in status, false);
+  assert.equal('username' in status, false);
 });
