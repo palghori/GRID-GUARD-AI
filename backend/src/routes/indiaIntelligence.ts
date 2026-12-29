@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { v4 as uuid } from 'uuid';
-import { getDb } from '../database';
-import { getActorId, getTenantId, requireAuth, requireRole } from './auth';
-import { validateBody } from '../middleware/validate';
 import { z } from 'zod';
+import { getDatabaseDriver } from '../db/adapter';
+import { execute, queryAll, queryOne } from '../db/query';
+import { validateBody } from '../middleware/validate';
+import { getActorId, getTenantId, requireAuth, requireRole } from './auth';
 
 const surgicalApplySchema = z.object({
   action_title: z.string().trim().max(300).optional(),
@@ -34,62 +35,63 @@ async function fetchFromMlService(path: string): Promise<any | null> {
   }
 }
 
-function getLatestAssetRows() {
-  const db = getDb();
-  return db
-    .prepare(
-      `SELECT
-        a.asset_id,
-        a.asset_name,
-        a.asset_type,
-        a.region,
-        a.zone,
-        a.substation_id,
-        a.rated_power_mva,
-        a.voltage_level,
-        a.criticality,
-        a.customers_served,
-        a.health_status,
-        sr.timestamp,
-        sr.temperature,
-        sr.winding_temperature,
-        sr.hotspot_temperature,
-        sr.oil_temperature,
-        sr.load_percent,
-        sr.current_a,
-        sr.voltage_kv,
-        sr.power_factor,
-        sr.harmonic_distortion,
-        sr.current_unbalance,
-        sr.voltage_unbalance
-      FROM assets a
-      LEFT JOIN sensor_readings sr
-        ON sr.id = (
-          SELECT id FROM sensor_readings s2
-          WHERE s2.asset_id = a.asset_id
-          ORDER BY s2.timestamp DESC
-          LIMIT 1
-        )
-      WHERE a.asset_type IN ('Transformer', 'Feeder', 'Substation')
-      ORDER BY a.criticality DESC, a.asset_id ASC`
-    )
-    .all() as any[];
+async function getLatestAssetRows(orgId: string) {
+  return queryAll<Record<string, any>>(
+    `SELECT
+      a.asset_id,
+      a.asset_name,
+      a.asset_type,
+      a.region,
+      a.zone,
+      a.substation_id,
+      a.rated_power_mva,
+      a.voltage_level,
+      a.criticality,
+      a.customers_served,
+      a.health_status,
+      sr.timestamp,
+      sr.temperature,
+      sr.winding_temperature,
+      sr.hotspot_temperature,
+      sr.oil_temperature,
+      sr.load_percent,
+      sr.current_a,
+      sr.voltage_kv,
+      sr.power_factor,
+      sr.harmonic_distortion,
+      sr.current_unbalance,
+      sr.voltage_unbalance
+    FROM assets a
+    LEFT JOIN (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY asset_id ORDER BY timestamp DESC) as rn
+      FROM sensor_readings
+      WHERE organisation_id = ?
+    ) sr ON sr.asset_id = a.asset_id AND sr.rn = 1
+    WHERE a.organisation_id = ? AND a.asset_type IN ('Transformer', 'Feeder', 'Substation')
+    ORDER BY a.criticality DESC, a.asset_id ASC`,
+    [orgId, orgId],
+    orgId
+  );
 }
 
-function computeAtcFallback() {
-  const db = getDb();
-  const rows = getLatestAssetRows();
+async function computeAtcFallback(orgId: string) {
+  const rows = await getLatestAssetRows(orgId);
+  const hourExpr =
+    getDatabaseDriver() === 'postgres'
+      ? 'EXTRACT(HOUR FROM timestamp)'
+      : "CAST(strftime('%H', timestamp) AS INTEGER)";
 
-  const nightRows = db
-    .prepare(
-      `SELECT
-        asset_id,
-        AVG(CASE WHEN CAST(strftime('%H', timestamp) AS INTEGER) IN (23, 0, 1, 2, 3, 4) THEN load_percent END) AS night_load,
-        AVG(CASE WHEN CAST(strftime('%H', timestamp) AS INTEGER) BETWEEN 9 AND 19 THEN load_percent END) AS day_load
-      FROM sensor_readings
-      GROUP BY asset_id`
-    )
-    .all() as any[];
+  const nightRows = await queryAll<Record<string, any>>(
+    `SELECT
+      asset_id,
+      AVG(CASE WHEN ${hourExpr} IN (23, 0, 1, 2, 3, 4) THEN load_percent END) AS night_load,
+      AVG(CASE WHEN ${hourExpr} BETWEEN 9 AND 19 THEN load_percent END) AS day_load
+    FROM sensor_readings
+    WHERE organisation_id = ?
+    GROUP BY asset_id`,
+    [orgId],
+    orgId
+  );
 
   const nightMap = new Map(nightRows.map((r) => [r.asset_id, r]));
 
@@ -140,7 +142,7 @@ function computeAtcFallback() {
     }
 
     const estMonthlyLeakageLakhs = Number(
-      (((ratedMva * 1000 * (loadPct / 100) * (unexplainedDeltaPct / 100) * 720 * 6.5) / 100000)).toFixed(2)
+      ((ratedMva * 1000 * (loadPct / 100) * (unexplainedDeltaPct / 100) * 720 * 6.5) / 100000).toFixed(2)
     );
     if (classification === 'SUSPECTED_HOOKING_THEFT') {
       totalLeakageLakhs += estMonthlyLeakageLakhs;
@@ -183,8 +185,8 @@ function computeAtcFallback() {
   };
 }
 
-function computeSurgicalAdvisorFallback() {
-  const rows = getLatestAssetRows();
+async function computeSurgicalAdvisorFallback(orgId: string) {
+  const rows = await getLatestAssetRows(orgId);
 
   let stressedCount = 0;
   let totalCustomersProtected = 0;
@@ -268,97 +270,117 @@ function computeSurgicalAdvisorFallback() {
       stressed_assets: stressedCount,
       avg_phase_unbalance_pct: Number((unbalanceSum / Math.max(recommendations.length, 1)).toFixed(1)),
       customers_protected_from_blackout: totalCustomersProtected,
-      total_hours_to_failure_gained: totalHoursGained,
+      total_hours_margin_gained: totalHoursGained,
     },
     recommendations,
     timestamp: new Date().toISOString(),
   };
 }
 
-indiaIntelligenceRouter.get('/atc-theft', requireAuth, async (_req, res) => {
-  const mlData = await fetchFromMlService('/india/atc-theft');
-  if (mlData) {
-    return res.json({ ...mlData, source: 'ml-service' });
+indiaIntelligenceRouter.get('/atc-theft', requireAuth, async (req, res, next) => {
+  try {
+    const mlData = await fetchFromMlService('/india/atc-theft');
+    if (mlData) {
+      return res.json({ ...mlData, source: 'ml-service' });
+    }
+    return res.json({ ...(await computeAtcFallback(getTenantId(req))), source: 'backend-fallback' });
+  } catch (err) {
+    next(err);
   }
-  return res.json({ ...computeAtcFallback(), source: 'backend-fallback' });
 });
 
-indiaIntelligenceRouter.get('/surgical-advisor', requireAuth, async (_req, res) => {
-  const mlData = await fetchFromMlService('/india/surgical-advisor');
-  if (mlData) {
-    return res.json({ ...mlData, source: 'ml-service' });
+indiaIntelligenceRouter.get('/surgical-advisor', requireAuth, async (req, res, next) => {
+  try {
+    const mlData = await fetchFromMlService('/india/surgical-advisor');
+    if (mlData) {
+      return res.json({ ...mlData, source: 'ml-service' });
+    }
+    return res.json({ ...(await computeSurgicalAdvisorFallback(getTenantId(req))), source: 'backend-fallback' });
+  } catch (err) {
+    next(err);
   }
-  return res.json({ ...computeSurgicalAdvisorFallback(), source: 'backend-fallback' });
 });
 
-indiaIntelligenceRouter.post('/surgical-advisor/:assetId/apply', requireRole(['ADMIN', 'OPERATOR']), validateBody(surgicalApplySchema), (req, res) => {
-  const db = getDb();
-  const orgId = getTenantId(req);
-  const actorId = getActorId(req);
-  const { assetId } = req.params;
-  const { action_title, hours_gained } = req.body;
+indiaIntelligenceRouter.post('/surgical-advisor/:assetId/apply', requireRole(['ADMIN', 'OPERATOR']), validateBody(surgicalApplySchema), async (req, res, next) => {
+  try {
+    const orgId = getTenantId(req);
+    const actorId = getActorId(req);
+    const { assetId } = req.params;
+    const { action_title, hours_gained } = req.body;
 
-  const asset = db.prepare('SELECT asset_id, asset_name FROM assets WHERE asset_id = ? AND organisation_id = ?').get(assetId, orgId) as any;
-  if (!asset) {
-    return res.status(404).json({ error: 'Asset not found' });
+    const asset = await queryOne<{ asset_id: string; asset_name: string }>(
+      'SELECT asset_id, asset_name FROM assets WHERE asset_id = ? AND organisation_id = ?',
+      [assetId, orgId],
+      orgId
+    );
+    if (!asset) {
+      return res.status(404).json({ error: 'Asset not found' });
+    }
+
+    const workOrderId = `WO-${uuid().slice(0, 8).toUpperCase()}`;
+    const notes = `[India Surgical Load Advisor] ${action_title || 'Phase balancing & thermal mitigation'} (+${
+      hours_gained ?? 18
+    }h margin gained)`;
+
+    await execute(
+      `INSERT INTO work_orders (work_order_id, organisation_id, asset_id, type, priority, created_at, recommended_by, status, notes)
+       VALUES (?, ?, ?, 'PREVENTIVE', 'HIGH', ?, ?, 'NEW', ?)`,
+      [workOrderId, orgId, assetId, new Date().toISOString(), actorId, notes],
+      orgId
+    );
+
+    return res.status(201).json({
+      work_order_id: workOrderId,
+      asset_id: assetId,
+      asset_name: asset.asset_name,
+      status: 'DISPATCHED',
+      notes,
+    });
+  } catch (err) {
+    next(err);
   }
-
-  const workOrderId = `WO-${uuid().slice(0, 8).toUpperCase()}`;
-  const notes = `[India Surgical Load Advisor] ${action_title || 'Phase balancing & thermal mitigation'} (+${
-    hours_gained ?? 18
-  }h margin gained)`;
-
-  db.prepare(
-    `INSERT INTO work_orders (work_order_id, organisation_id, asset_id, type, priority, created_at, recommended_by, status, notes)
-     VALUES (?, ?, ?, 'PREVENTIVE', 'HIGH', ?, ?, 'NEW', ?)`
-  ).run(workOrderId, orgId, assetId, new Date().toISOString(), actorId, notes);
-
-  return res.status(201).json({
-    work_order_id: workOrderId,
-    asset_id: assetId,
-    asset_name: asset.asset_name,
-    status: 'DISPATCHED',
-    notes,
-  });
 });
 
-indiaIntelligenceRouter.post('/pilot-requests', validateBody(pilotRequestSchema), (req, res) => {
-  const db = getDb();
-  const { org_name, segment, email, dt_scale } = req.body;
+async function ensurePilotRequestsTableSqlite() {
+  if (getDatabaseDriver() === 'sqlite') {
+    await execute(`
+      CREATE TABLE IF NOT EXISTS pilot_requests (
+        id TEXT PRIMARY KEY,
+        org_name TEXT NOT NULL,
+        segment TEXT NOT NULL,
+        email TEXT NOT NULL,
+        dt_scale TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    `);
+  }
+}
 
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS pilot_requests (
-      id TEXT PRIMARY KEY,
-      org_name TEXT NOT NULL,
-      segment TEXT NOT NULL,
-      email TEXT NOT NULL,
-      dt_scale TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    )
-  `);
+indiaIntelligenceRouter.post('/pilot-requests', validateBody(pilotRequestSchema), async (req, res, next) => {
+  try {
+    await ensurePilotRequestsTableSqlite();
+    const { org_name, segment, email, dt_scale } = req.body;
+    const id = `PILOT-${uuid().slice(0, 8).toUpperCase()}`;
+    const createdAt = new Date().toISOString();
 
-  const id = `PILOT-${uuid().slice(0, 8).toUpperCase()}`;
-  const createdAt = new Date().toISOString();
-  db.prepare(
-    `INSERT INTO pilot_requests (id, org_name, segment, email, dt_scale, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(id, String(org_name).trim(), String(segment || 'State DISCOM / Utility'), String(email).trim(), String(dt_scale || '100 - 500 DTs'), createdAt);
+    await execute(
+      `INSERT INTO pilot_requests (id, org_name, segment, email, dt_scale, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [id, String(org_name).trim(), String(segment || 'State DISCOM / Utility'), String(email).trim(), String(dt_scale || '100 - 500 DTs'), createdAt]
+    );
 
-  return res.status(201).json({ id, org_name, email, status: 'RECORDED', created_at: createdAt });
+    return res.status(201).json({ id, org_name, email, status: 'RECORDED', created_at: createdAt });
+  } catch (err) {
+    next(err);
+  }
 });
 
-indiaIntelligenceRouter.get('/pilot-requests', requireRole(['ADMIN']), (_req, res) => {
-  const db = getDb();
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS pilot_requests (
-      id TEXT PRIMARY KEY,
-      org_name TEXT NOT NULL,
-      segment TEXT NOT NULL,
-      email TEXT NOT NULL,
-      dt_scale TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    )
-  `);
-  const rows = db.prepare('SELECT * FROM pilot_requests ORDER BY created_at DESC LIMIT 50').all();
-  return res.json({ data: rows, count: rows.length });
+indiaIntelligenceRouter.get('/pilot-requests', requireRole(['ADMIN']), async (_req, res, next) => {
+  try {
+    await ensurePilotRequestsTableSqlite();
+    const rows = await queryAll('SELECT * FROM pilot_requests ORDER BY created_at DESC LIMIT 50');
+    return res.json({ data: rows, count: rows.length });
+  } catch (err) {
+    next(err);
+  }
 });
