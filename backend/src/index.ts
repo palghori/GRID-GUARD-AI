@@ -26,9 +26,11 @@ import { indiaIntelligenceRouter } from './routes/indiaIntelligence';
 import { authRouter, ensureAuthUsersSeeded, getAuthSecret, requireAuth } from './routes/auth';
 import { devicesRouter, ingestRouter } from './routes/devices';
 import { ensureDemoDataSeeded } from './seed';
+import { backfillSampleReadingsIfEmpty } from './db/backfillReadings';
 import { openApiSpec } from './openapi';
 import { startTelemetryListeners } from './services/telemetryStream';
 import { startMaintenanceSchedulers, stopMaintenanceSchedulers } from './services/maintenance';
+import { startMqttWorker, stopMqttWorker } from './services/mqttWorker';
 import {
   createRateLimiter,
   decryptEncryptedBody,
@@ -171,16 +173,20 @@ app.listen(PORT, () => {
   console.log(`   🔌 Mode: LIVE + RBAC\n`);
   startTelemetryListeners();
   startMaintenanceSchedulers();
+  startMqttWorker();
   if (getDatabaseDriver() === 'postgres') {
-    seedPostgresIfEmpty().catch((err) => {
-      console.error('[SEED-PG] Startup seed failed:', err instanceof Error ? err.message : err);
-    });
+    seedPostgresIfEmpty()
+      .then(() => backfillSampleReadingsIfEmpty())
+      .catch((err) => {
+        console.error('[SEED-PG] Startup seed/backfill failed:', err instanceof Error ? err.message : err);
+      });
   }
 });
 
 // Graceful shutdown
 process.on('SIGINT', () => {
   console.log('\n🛑 Shutting down...');
+  stopMqttWorker();
   stopMaintenanceSchedulers();
   closeDb();
   process.exit(0);
