@@ -9,6 +9,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
 import { initializeDatabase, getDb, closeDb } from './database';
+import { checkDatabaseHealth, getDatabaseDriver } from './db/adapter';
 import { assetsRouter } from './routes/assets';
 import { sensorsRouter } from './routes/sensors';
 import { incidentsRouter } from './routes/incidents';
@@ -131,9 +132,11 @@ app.get('/api/status', (_req, res) => {
     service: 'gridguard-backend',
     version: '0.1.0',
     database: 'online',
+    database_driver: getDatabaseDriver(),
     data_mode: 'DEMO',
     ml_service: process.env.ML_SERVICE_URL || 'http://localhost:8000',
     asset_count: assetCount?.count || 0,
+    email_configured: Boolean(process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim()),
     timestamp: new Date().toISOString(),
   });
 });
@@ -141,6 +144,11 @@ app.get('/api/status', (_req, res) => {
 // ─── Health Check ───────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
+});
+
+app.get('/api/health/db', async (_req, res) => {
+  const health = await checkDatabaseHealth();
+  return res.status(health.ok ? 200 : 503).json(health);
 });
 
 // ─── Error Handler ──────────────────────────────────────────────────

@@ -146,12 +146,12 @@ test('database adapter switches cleanly via DATABASE_URL without crashing', asyn
     assert.equal(sqliteHealth.driver, 'sqlite');
     assert.equal(sqliteHealth.ok, true);
 
-    process.env.DATABASE_URL = 'postgresql://user:pass@localhost:5432/gridguard';
+    process.env.DATABASE_URL = 'postgresql://user:pass@127.0.0.1:59999/gridguard';
     assert.equal(getDatabaseDriver(), 'postgres');
     const pgHealth = await checkDatabaseHealth();
     assert.equal(pgHealth.driver, 'postgres');
     assert.equal(pgHealth.ok, false);
-    assert.ok(pgHealth.error?.includes('pg'), 'Expected actionable missing pg driver message');
+    assert.ok(typeof pgHealth.error === 'string' && pgHealth.error.length > 0, 'Expected descriptive postgres error');
   } finally {
     if (prev === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = prev;

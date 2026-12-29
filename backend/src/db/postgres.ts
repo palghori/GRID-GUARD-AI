@@ -40,11 +40,14 @@ export async function getPostgresPool(): Promise<PostgresPoolLike> {
       );
     }
     const { Pool } = pgModule;
+    const isLocal = /@(localhost|127\.0\.0\.1|timescaledb)(:|\/|$)/i.test(connectionString);
+    const useSsl = process.env.PG_SSL === 'true' || (!isLocal && process.env.PG_SSL !== 'false');
     pgPool = new Pool({
       connectionString,
       max: Number(process.env.PG_POOL_MAX || 20),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
+      ...(useSsl ? { ssl: { rejectUnauthorized: process.env.PG_SSL_REJECT_UNAUTHORIZED === 'true' } } : {}),
     }) as PostgresPoolLike;
   }
   return pgPool;
