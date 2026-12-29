@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDb } from '../database';
+import { execute, queryAll, queryOne, toCount } from '../db/query';
 import { getTenantId } from './auth';
 
 export const healthRouter = Router();
@@ -8,45 +8,48 @@ export const healthRouter = Router();
  * Condition Engine — computes health scores from sensor data and thresholds.
  * This is a deterministic rules-based engine, NOT an ML model.
  */
-function computeHealthScore(assetId: string, orgId?: string): any {
-  const db = getDb();
-
-  const asset = (orgId
-    ? db.prepare('SELECT * FROM assets WHERE asset_id = ? AND organisation_id = ?').get(assetId, orgId)
-    : db.prepare('SELECT * FROM assets WHERE asset_id = ?').get(assetId)) as any;
+async function computeHealthScore(assetId: string, orgId?: string): Promise<any> {
+  const asset = await queryOne<Record<string, any>>(
+    orgId
+      ? 'SELECT * FROM assets WHERE asset_id = ? AND organisation_id = ?'
+      : 'SELECT * FROM assets WHERE asset_id = ?',
+    orgId ? [assetId, orgId] : [assetId],
+    orgId
+  );
   if (!asset) return null;
   const resolvedOrgId = orgId || asset.organisation_id;
-
-  // Get latest sensor reading
-  const latest = db.prepare(
-    'SELECT * FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? ORDER BY timestamp DESC LIMIT 1'
-  ).get(assetId, resolvedOrgId) as any;
-
-  // Get thresholds for this asset type
-  const thresholds = db.prepare(
-    'SELECT * FROM thresholds WHERE asset_type = ? AND organisation_id = ?'
-  ).all(asset.asset_type, resolvedOrgId) as any[];
-
-  // Get incident count (last 90 days)
   const ninetyDaysAgo = new Date(Date.now() - 90 * 86400_000).toISOString();
-  const incidentCount = db.prepare(
-    'SELECT COUNT(*) as count FROM incidents WHERE asset_id = ? AND organisation_id = ? AND timestamp >= ?'
-  ).get(assetId, resolvedOrgId, ninetyDaysAgo) as any;
+
+  const [latest, thresholds, incidentRow] = await Promise.all([
+    queryOne<Record<string, any>>(
+      'SELECT * FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? ORDER BY timestamp DESC LIMIT 1',
+      [assetId, resolvedOrgId],
+      resolvedOrgId
+    ),
+    queryAll<Record<string, any>>(
+      'SELECT * FROM thresholds WHERE asset_type = ? AND organisation_id = ?',
+      [asset.asset_type, resolvedOrgId],
+      resolvedOrgId
+    ),
+    queryOne<{ count: number | string }>(
+      'SELECT COUNT(*) as count FROM incidents WHERE asset_id = ? AND organisation_id = ? AND timestamp >= ?',
+      [assetId, resolvedOrgId, ninetyDaysAgo],
+      resolvedOrgId
+    ),
+  ]);
 
   const contributors: string[] = [];
   let sensorScore = 100;
-  let anomalyScore = 100;
+  const anomalyScore = 100;
   let maintenanceScore = 100;
   let historicalScore = 100;
   let ageScore = 100;
 
   if (latest) {
-    // Evaluate each sensor against thresholds
     for (const threshold of thresholds) {
       const value = latest[threshold.sensor_field];
       if (value == null) continue;
 
-      // Check high thresholds
       if (threshold.critical_high && value >= threshold.critical_high) {
         sensorScore -= 25;
         contributors.push(`${threshold.sensor_field}: CRITICAL (${value}${threshold.unit})`);
@@ -58,7 +61,6 @@ function computeHealthScore(assetId: string, orgId?: string): any {
         contributors.push(`${threshold.sensor_field}: WATCH (${value}${threshold.unit})`);
       }
 
-      // Check low thresholds (e.g., power factor)
       if (threshold.critical_low && value <= threshold.critical_low) {
         sensorScore -= 25;
         contributors.push(`${threshold.sensor_field}: CRITICAL LOW (${value}${threshold.unit})`);
@@ -70,7 +72,6 @@ function computeHealthScore(assetId: string, orgId?: string): any {
     sensorScore = Math.max(0, sensorScore);
   }
 
-  // Maintenance score
   if (asset.maintenance_status === 'OVERDUE') {
     maintenanceScore = 50;
     contributors.push('Maintenance: OVERDUE');
@@ -79,8 +80,7 @@ function computeHealthScore(assetId: string, orgId?: string): any {
     contributors.push('Maintenance: DUE SOON');
   }
 
-  // Historical score (incidents)
-  const incidents = incidentCount?.count || 0;
+  const incidents = toCount(incidentRow?.count);
   if (incidents >= 3) {
     historicalScore = 50;
     contributors.push(`Historical: ${incidents} incidents in 90 days`);
@@ -89,7 +89,6 @@ function computeHealthScore(assetId: string, orgId?: string): any {
     contributors.push(`Historical: ${incidents} incident(s) in 90 days`);
   }
 
-  // Age score
   if (asset.installation_date) {
     const ageYears = (Date.now() - new Date(asset.installation_date).getTime()) / (365.25 * 86400_000);
     if (ageYears > 35) {
@@ -103,16 +102,14 @@ function computeHealthScore(assetId: string, orgId?: string): any {
     }
   }
 
-  // Overall weighted score
   const overall = Math.round(
     sensorScore * 0.35 +
-    anomalyScore * 0.15 +
-    maintenanceScore * 0.15 +
-    historicalScore * 0.15 +
-    ageScore * 0.20
+      anomalyScore * 0.15 +
+      maintenanceScore * 0.15 +
+      historicalScore * 0.15 +
+      ageScore * 0.2
   );
 
-  // Determine health status
   let healthStatus = 'HEALTHY';
   if (overall < 40) healthStatus = 'CRITICAL';
   else if (overall < 60) healthStatus = 'WARNING';
@@ -132,45 +129,65 @@ function computeHealthScore(assetId: string, orgId?: string): any {
   };
 }
 
+async function persistHealthScore(orgId: string, score: any): Promise<void> {
+  await execute(
+    `INSERT INTO health_scores (organisation_id, asset_id, timestamp, overall_score, sensor_score, anomaly_score, maintenance_score, historical_score, age_score, contributors)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(organisation_id, asset_id, timestamp) DO UPDATE SET
+       overall_score = excluded.overall_score,
+       sensor_score = excluded.sensor_score,
+       anomaly_score = excluded.anomaly_score,
+       maintenance_score = excluded.maintenance_score,
+       historical_score = excluded.historical_score,
+       age_score = excluded.age_score,
+       contributors = excluded.contributors`,
+    [orgId, score.asset_id, score.timestamp, score.overall_score, score.sensor_score, score.anomaly_score, score.maintenance_score, score.historical_score, score.age_score, score.contributors],
+    orgId
+  );
+  await execute(
+    'UPDATE assets SET health_status = ? WHERE asset_id = ? AND organisation_id = ?',
+    [score.health_status, score.asset_id, orgId],
+    orgId
+  );
+}
+
 // GET health score for a specific asset (compute on demand)
-healthRouter.get('/:assetId', (req, res) => {
-  const orgId = getTenantId(req);
-  const result = computeHealthScore(req.params.assetId, orgId);
-  if (!result) return res.status(404).json({ error: 'Asset not found' });
+healthRouter.get('/:assetId', async (req, res, next) => {
+  try {
+    const orgId = getTenantId(req);
+    const result = await computeHealthScore(req.params.assetId, orgId);
+    if (!result) return res.status(404).json({ error: 'Asset not found' });
 
-  // Cache the result
-  const db = getDb();
-  db.prepare(
-    `INSERT OR REPLACE INTO health_scores (organisation_id, asset_id, timestamp, overall_score, sensor_score, anomaly_score, maintenance_score, historical_score, age_score, contributors)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(orgId, result.asset_id, result.timestamp, result.overall_score, result.sensor_score, result.anomaly_score, result.maintenance_score, result.historical_score, result.age_score, result.contributors);
-
-  // Update asset health status
-  db.prepare('UPDATE assets SET health_status = ? WHERE asset_id = ? AND organisation_id = ?').run(result.health_status, result.asset_id, orgId);
-
-  res.json({ data: result, data_mode: 'DEMO' });
+    await persistHealthScore(orgId, result);
+    res.json({ data: result, data_mode: 'DEMO' });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // POST compute health scores for all assets
-healthRouter.post('/compute-all', (req, res) => {
-  const db = getDb();
-  const orgId = getTenantId(req);
-  const assets = db.prepare('SELECT asset_id FROM assets WHERE organisation_id = ?').all(orgId) as any[];
-  const results: any[] = [];
+healthRouter.post('/compute-all', async (req, res, next) => {
+  try {
+    const orgId = getTenantId(req);
+    const assets = await queryAll<{ asset_id: string }>(
+      'SELECT asset_id FROM assets WHERE organisation_id = ?',
+      [orgId],
+      orgId
+    );
+    const results: any[] = [];
 
-  for (const asset of assets) {
-    const score = computeHealthScore(asset.asset_id, orgId);
-    if (score) {
-      db.prepare(
-        `INSERT OR REPLACE INTO health_scores (organisation_id, asset_id, timestamp, overall_score, sensor_score, anomaly_score, maintenance_score, historical_score, age_score, contributors)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(orgId, score.asset_id, score.timestamp, score.overall_score, score.sensor_score, score.anomaly_score, score.maintenance_score, score.historical_score, score.age_score, score.contributors);
-      db.prepare('UPDATE assets SET health_status = ? WHERE asset_id = ? AND organisation_id = ?').run(score.health_status, score.asset_id, orgId);
-      results.push(score);
+    for (const asset of assets) {
+      const score = await computeHealthScore(asset.asset_id, orgId);
+      if (score) {
+        await persistHealthScore(orgId, score);
+        results.push(score);
+      }
     }
-  }
 
-  res.json({ data: results, count: results.length, data_mode: 'DEMO' });
+    res.json({ data: results, count: results.length, data_mode: 'DEMO' });
+  } catch (err) {
+    next(err);
+  }
 });
 
 export { computeHealthScore };

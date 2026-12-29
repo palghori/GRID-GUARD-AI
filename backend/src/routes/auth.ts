@@ -2,6 +2,8 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { z } from 'zod';
 import { DEFAULT_ORG_ID, getDb } from '../database';
+import { getDatabaseDriver } from '../db/adapter';
+import { execute, queryAll, queryOne } from '../db/query';
 import {
   buildOtpAuthUri,
   decryptAtRest,
@@ -46,6 +48,9 @@ export function getActorId(req: Request): string {
   const user = (req as any).user as AuthUser | undefined;
   return user?.id || 'system';
 }
+
+const boolValue = (b: boolean): boolean | number =>
+  getDatabaseDriver() === 'postgres' ? b : b ? 1 : 0;
 
 const loginSchema = z.object({
   email: z.string().trim().email('Valid email is required.'),
@@ -111,7 +116,7 @@ function signToken(payload: AuthUser & { sid: string }): string {
   return `${body}.${sig}`;
 }
 
-export function verifyToken(token: string): (AuthUser & { sid: string; exp: number }) | null {
+export async function verifyToken(token: string): Promise<(AuthUser & { sid: string; exp: number }) | null> {
   try {
     const [body, sig] = token.split('.');
     if (!body || !sig) return null;
@@ -121,11 +126,12 @@ export function verifyToken(token: string): (AuthUser & { sid: string; exp: numb
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     if (!parsed.exp || parsed.exp < Date.now() || !parsed.sid) return null;
 
-    // Verify session is active and unrevoked in SQLite
-    const db = getDb();
-    const session = db
-      .prepare('SELECT session_id, expires_at, revoked_at, pending_revoke_at FROM sessions WHERE session_id = ?')
-      .get(parsed.sid) as any;
+    const orgId = parsed.organisation_id || DEFAULT_ORG_ID;
+    const session = await queryOne<Record<string, any>>(
+      'SELECT session_id, expires_at, revoked_at, pending_revoke_at FROM sessions WHERE session_id = ?',
+      [parsed.sid],
+      orgId
+    );
     if (!session || session.revoked_at || new Date(session.expires_at).getTime() < Date.now()) {
       return null;
     }
@@ -133,17 +139,19 @@ export function verifyToken(token: string): (AuthUser & { sid: string; exp: numb
     if (session.pending_revoke_at) {
       const deadline = new Date(session.pending_revoke_at).getTime();
       if (Date.now() > deadline) {
-        db.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?').run(
-          new Date().toISOString(),
-          parsed.sid
+        await execute(
+          'UPDATE sessions SET revoked_at = ? WHERE session_id = ?',
+          [new Date().toISOString(), parsed.sid],
+          orgId
         );
         return null;
       }
     }
 
-    db.prepare('UPDATE sessions SET last_seen_at = ?, pending_revoke_at = NULL WHERE session_id = ?').run(
-      new Date().toISOString(),
-      parsed.sid
+    await execute(
+      'UPDATE sessions SET last_seen_at = ?, pending_revoke_at = NULL WHERE session_id = ?',
+      [new Date().toISOString(), parsed.sid],
+      orgId
     );
     return parsed;
   } catch {
@@ -170,50 +178,44 @@ function getCookieSecurity(req: Request) {
 
 function setSessionCookie(res: Response, req: Request, token: string): void {
   const { isHttps, sameSite } = getCookieSecurity(req);
-  // Omit Max-Age / Expires so the browser treats this as an ephemeral session cookie
-  // Cross-site Cloudflare -> Render requires SameSite=None; Secure in production
-  const parts = [
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
-    'HttpOnly',
-    sameSite,
-    'Path=/',
-  ];
+  const parts = [`${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`, 'HttpOnly', sameSite, 'Path=/'];
   if (isHttps) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
 function clearSessionCookie(res: Response, req?: Request): void {
-  const isHttps = req ? (req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production') : process.env.NODE_ENV === 'production';
+  const isHttps = req
+    ? req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production'
+    : process.env.NODE_ENV === 'production';
   const sameSite = isHttps ? 'SameSite=None' : 'SameSite=Lax';
-  const parts = [
-    `${SESSION_COOKIE_NAME}=`,
-    'HttpOnly',
-    sameSite,
-    'Path=/',
-    'Max-Age=0',
-  ];
+  const parts = [`${SESSION_COOKIE_NAME}=`, 'HttpOnly', sameSite, 'Path=/', 'Max-Age=0'];
   if (isHttps) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
-function logSecurityEvent(
+async function logSecurityEvent(
   userId: string,
   action: string,
   details: Record<string, any>,
   organisationId: string = DEFAULT_ORG_ID
-): void {
+): Promise<void> {
   try {
-    const db = getDb();
-    db.prepare(
+    await execute(
       `INSERT INTO audit_log (organisation_id, timestamp, user_id, action, entity_type, entity_id, details)
-       VALUES (?, ?, ?, ?, 'AUTH_SESSION', ?, ?)`
-    ).run(organisationId, new Date().toISOString(), userId, action, details.session_id || userId, JSON.stringify(details));
+       VALUES (?, ?, ?, ?, 'AUTH_SESSION', ?, ?)`,
+      [organisationId, new Date().toISOString(), userId, action, details.session_id || userId, JSON.stringify(details)],
+      organisationId
+    );
   } catch {
     // Non-fatal if audit_log unavailable
   }
 }
 
 export function ensureAuthUsersSeeded(): void {
+  // Always ensure SQLite auth tables exist for local dev & test mode
+  if (getDatabaseDriver() === 'postgres') {
+    return;
+  }
   const db = getDb();
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
@@ -242,36 +244,21 @@ export function ensureAuthUsersSeeded(): void {
     );
   `);
 
-  try {
-    db.exec('ALTER TABLE sessions ADD COLUMN pending_revoke_at TEXT');
-  } catch {
-    // Column already exists
+  for (const ddl of [
+    'ALTER TABLE sessions ADD COLUMN pending_revoke_at TEXT',
+    `ALTER TABLE users ADD COLUMN organisation_id TEXT NOT NULL DEFAULT '${DEFAULT_ORG_ID}'`,
+    `ALTER TABLE sessions ADD COLUMN organisation_id TEXT NOT NULL DEFAULT '${DEFAULT_ORG_ID}'`,
+    'ALTER TABLE users ADD COLUMN mfa_enabled INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE users ADD COLUMN mfa_secret_enc TEXT',
+    'ALTER TABLE users ADD COLUMN mfa_pending_secret_enc TEXT',
+  ]) {
+    try {
+      db.exec(ddl);
+    } catch {
+      // Column already exists
+    }
   }
-  try {
-    db.exec(`ALTER TABLE users ADD COLUMN organisation_id TEXT NOT NULL DEFAULT '${DEFAULT_ORG_ID}'`);
-  } catch {
-    // Column already exists
-  }
-  try {
-    db.exec(`ALTER TABLE sessions ADD COLUMN organisation_id TEXT NOT NULL DEFAULT '${DEFAULT_ORG_ID}'`);
-  } catch {
-    // Column already exists
-  }
-  try {
-    db.exec('ALTER TABLE users ADD COLUMN mfa_enabled INTEGER NOT NULL DEFAULT 0');
-  } catch {
-    // Column already exists
-  }
-  try {
-    db.exec('ALTER TABLE users ADD COLUMN mfa_secret_enc TEXT');
-  } catch {
-    // Column already exists
-  }
-  try {
-    db.exec('ALTER TABLE users ADD COLUMN mfa_pending_secret_enc TEXT');
-  } catch {
-    // Column already exists
-  }
+
   db.prepare(`UPDATE users SET organisation_id = ? WHERE organisation_id IS NULL OR organisation_id = ''`).run(DEFAULT_ORG_ID);
   db.prepare(`UPDATE sessions SET organisation_id = ? WHERE organisation_id IS NULL OR organisation_id = ''`).run(DEFAULT_ORG_ID);
 
@@ -295,474 +282,575 @@ export function ensureAuthUsersSeeded(): void {
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = extractToken(req);
-  const sessionUser = token ? verifyToken(token) : null;
-  if (!sessionUser) {
+  if (!token) {
     clearSessionCookie(res, req);
     return res.status(401).json({ error: 'Active authenticated session required. Sign in at /login.' });
   }
-  (req as any).user = sessionUser;
-  return next();
+  verifyToken(token)
+    .then((sessionUser) => {
+      if (!sessionUser) {
+        clearSessionCookie(res, req);
+        return res.status(401).json({ error: 'Active authenticated session required. Sign in at /login.' });
+      }
+      (req as any).user = sessionUser;
+      return next();
+    })
+    .catch(next);
 }
 
 export function requireRole(allowedRoles: UserRole[]) {
   return (req: Request, res: Response, next: NextFunction) => {
     const token = extractToken(req);
-    const user = token ? verifyToken(token) : null;
-    if (!user) {
+    if (!token) {
       clearSessionCookie(res, req);
       return res.status(401).json({ error: 'Authentication required. Sign in at /login.' });
     }
-    if (!allowedRoles.includes(user.role)) {
-      return res.status(403).json({
-        error: `Access denied for role ${user.role}. Required: ${allowedRoles.join(' or ')}`,
-      });
-    }
-    (req as any).user = user;
-    return next();
+    verifyToken(token)
+      .then((user) => {
+        if (!user) {
+          clearSessionCookie(res, req);
+          return res.status(401).json({ error: 'Authentication required. Sign in at /login.' });
+        }
+        if (!allowedRoles.includes(user.role)) {
+          return res.status(403).json({
+            error: `Access denied for role ${user.role}. Required: ${allowedRoles.join(' or ')}`,
+          });
+        }
+        (req as any).user = user;
+        return next();
+      })
+      .catch(next);
   };
 }
 
-authRouter.post('/login', loginRateLimiter, validateBody(loginSchema), (req, res) => {
-  ensureAuthUsersSeeded();
-  const db = getDb();
-  const { email, password, totp_code } = req.body;
+authRouter.post('/login', loginRateLimiter, validateBody(loginSchema), async (req, res, next) => {
+  try {
+    ensureAuthUsersSeeded();
+    const { email, password, totp_code } = req.body;
 
-  const row = db.prepare('SELECT * FROM users WHERE lower(email) = lower(?)').get(String(email).trim()) as any;
-  if (!row || !verifyPassword(String(password), row.password_hash)) {
-    logSecurityEvent(String(email), 'LOGIN_FAILED', { ip: req.ip, e2ee: Boolean((req as any).isE2eeVerified) });
-    return res.status(401).json({ error: 'Invalid credentials.' });
-  }
-
-  const orgId = row.organisation_id || DEFAULT_ORG_ID;
-  if (Number(row.mfa_enabled) === 1) {
-    if (!totp_code) {
-      return res.status(401).json({ error: 'MFA code required.', mfa_required: true });
+    const row = await queryOne<Record<string, any>>(
+      'SELECT * FROM users WHERE lower(email) = lower(?)',
+      [String(email).trim()]
+    );
+    if (!row || !verifyPassword(String(password), row.password_hash)) {
+      await logSecurityEvent(String(email), 'LOGIN_FAILED', { ip: req.ip, e2ee: Boolean((req as any).isE2eeVerified) });
+      return res.status(401).json({ error: 'Invalid credentials.' });
     }
-    let mfaValid = false;
-    try {
-      const secret = decryptAtRest(row.mfa_secret_enc, getAuthSecret());
-      mfaValid = verifyTotpCode(secret, String(totp_code));
-    } catch {
-      mfaValid = false;
+
+    const orgId = row.organisation_id || DEFAULT_ORG_ID;
+    if (Boolean(row.mfa_enabled) && Number(row.mfa_enabled) !== 0) {
+      if (!totp_code) {
+        return res.status(401).json({ error: 'MFA code required.', mfa_required: true });
+      }
+      let mfaValid = false;
+      try {
+        const secret = decryptAtRest(row.mfa_secret_enc, getAuthSecret());
+        mfaValid = verifyTotpCode(secret, String(totp_code));
+      } catch {
+        mfaValid = false;
+      }
+      if (!mfaValid) {
+        await logSecurityEvent(row.id, 'LOGIN_MFA_FAILED', { ip: req.ip }, orgId);
+        return res.status(401).json({ error: 'Invalid MFA code.', mfa_required: true });
+      }
     }
-    if (!mfaValid) {
-      logSecurityEvent(row.id, 'LOGIN_MFA_FAILED', { ip: req.ip }, orgId);
-      return res.status(401).json({ error: 'Invalid MFA code.', mfa_required: true });
-    }
-  }
 
-  const sid = `SES-${crypto.randomBytes(16).toString('hex')}`;
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
+    const sid = `SES-${crypto.randomBytes(16).toString('hex')}`;
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
 
-  db.prepare(
-    `INSERT INTO sessions (session_id, organisation_id, user_id, role, ip_address, user_agent, created_at, last_seen_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    sid,
-    orgId,
-    row.id,
-    row.role,
-    req.ip || req.socket.remoteAddress || 'unknown',
-    String(req.headers['user-agent'] || 'unknown').slice(0, 200),
-    now.toISOString(),
-    now.toISOString(),
-    expiresAt
-  );
+    await execute(
+      `INSERT INTO sessions (session_id, organisation_id, user_id, role, ip_address, user_agent, created_at, last_seen_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        sid,
+        orgId,
+        row.id,
+        row.role,
+        req.ip || req.socket.remoteAddress || 'unknown',
+        String(req.headers['user-agent'] || 'unknown').slice(0, 200),
+        now.toISOString(),
+        now.toISOString(),
+        expiresAt,
+      ],
+      orgId
+    );
 
-  const user: AuthUser = {
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    role: row.role,
-    region: row.region,
-    organisation_id: orgId,
-  };
-
-  const token = signToken({ ...user, sid });
-  setSessionCookie(res, req, token);
-  logSecurityEvent(
-    row.id,
-    'LOGIN_SUCCESS',
-    {
-      session_id: sid,
+    const user: AuthUser = {
+      id: row.id,
+      name: row.name,
+      email: row.email,
       role: row.role,
-      e2ee: Boolean((req as any).isE2eeVerified),
-    },
-    orgId
-  );
+      region: row.region,
+      organisation_id: orgId,
+    };
 
-  return res.json({
-    user,
-    session: {
-      session_id: sid,
-      expires_at: expiresAt,
-      e2ee_verified: Boolean((req as any).isE2eeVerified),
-    },
-  });
-});
+    const token = signToken({ ...user, sid });
+    setSessionCookie(res, req, token);
+    await logSecurityEvent(
+      row.id,
+      'LOGIN_SUCCESS',
+      {
+        session_id: sid,
+        role: row.role,
+        e2ee: Boolean((req as any).isE2eeVerified),
+      },
+      orgId
+    );
 
-authRouter.get('/me', (req, res) => {
-  const token = extractToken(req);
-  const user = token ? verifyToken(token) : null;
-  if (!user) {
-    clearSessionCookie(res, req);
-    return res.status(401).json({ error: 'Invalid, revoked, or expired session.' });
+    return res.json({
+      user,
+      session: {
+        session_id: sid,
+        expires_at: expiresAt,
+        e2ee_verified: Boolean((req as any).isE2eeVerified),
+      },
+    });
+  } catch (err) {
+    return next(err);
   }
-  const db = getDb();
-  const session = db
-    .prepare('SELECT session_id, created_at, last_seen_at, expires_at FROM sessions WHERE session_id = ?')
-    .get(user.sid);
-  return res.json({
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      region: user.region,
-      organisation_id: user.organisation_id || DEFAULT_ORG_ID,
-    },
-    session,
-  });
 });
 
-authRouter.get('/sessions', requireAuth, (req, res) => {
-  const db = getDb();
-  const currentUser = (req as any).user as AuthUser & { sid: string };
-  const orgId = currentUser.organisation_id || DEFAULT_ORG_ID;
+authRouter.get('/me', async (req, res, next) => {
+  try {
+    const token = extractToken(req);
+    const user = token ? await verifyToken(token) : null;
+    if (!user) {
+      clearSessionCookie(res, req);
+      return res.status(401).json({ error: 'Invalid, revoked, or expired session.' });
+    }
+    const orgId = user.organisation_id || DEFAULT_ORG_ID;
+    const session = await queryOne(
+      'SELECT session_id, created_at, last_seen_at, expires_at FROM sessions WHERE session_id = ?',
+      [user.sid],
+      orgId
+    );
+    return res.json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        region: user.region,
+        organisation_id: orgId,
+      },
+      session,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
 
-  const rows =
-    currentUser.role === 'ADMIN'
-      ? db
-          .prepare(
+authRouter.get('/sessions', requireAuth, async (req, res, next) => {
+  try {
+    const currentUser = (req as any).user as AuthUser & { sid: string };
+    const orgId = currentUser.organisation_id || DEFAULT_ORG_ID;
+    const nowIso = new Date().toISOString();
+
+    const rows =
+      currentUser.role === 'ADMIN'
+        ? await queryAll(
             `SELECT s.session_id, s.user_id, u.name, u.email, s.role, s.ip_address, s.user_agent, s.created_at, s.last_seen_at, s.expires_at
              FROM sessions s JOIN users u ON s.user_id = u.id
              WHERE s.organisation_id = ? AND s.revoked_at IS NULL AND s.expires_at > ?
-             ORDER BY s.last_seen_at DESC`
+             ORDER BY s.last_seen_at DESC`,
+            [orgId, nowIso],
+            orgId
           )
-          .all(orgId, new Date().toISOString())
-      : db
-          .prepare(
+        : await queryAll(
             `SELECT session_id, user_id, role, ip_address, user_agent, created_at, last_seen_at, expires_at
              FROM sessions
              WHERE organisation_id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?
-             ORDER BY last_seen_at DESC`
-          )
-          .all(orgId, currentUser.id, new Date().toISOString());
-
-  return res.json({ current_session_id: currentUser.sid, sessions: rows });
-});
-
-authRouter.post('/logout', (req, res) => {
-  const token = extractToken(req);
-  const user = token ? verifyToken(token) : null;
-  if (user?.sid) {
-    const db = getDb();
-    db.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?').run(
-      new Date().toISOString(),
-      user.sid
-    );
-    logSecurityEvent(user.id, 'LOGOUT', { session_id: user.sid });
-  }
-  clearSessionCookie(res, req);
-  return res.json({ status: 'logged_out' });
-});
-
-// Called on tab/browser close via keepalive fetch; revokes session after 3s grace unless a page reload cancels it
-authRouter.post('/close-signal', (req, res) => {
-  const token = extractToken(req);
-  const user = token ? verifyToken(token) : null;
-  if (user?.sid) {
-    const db = getDb();
-    const graceDeadline = new Date(Date.now() + 3000).toISOString();
-    db.prepare('UPDATE sessions SET pending_revoke_at = ? WHERE session_id = ? AND revoked_at IS NULL').run(
-      graceDeadline,
-      user.sid
-    );
-    const sid = user.sid;
-    const uid = user.id;
-    setTimeout(() => {
-      try {
-        const innerDb = getDb();
-        const row = innerDb
-          .prepare('SELECT pending_revoke_at, revoked_at FROM sessions WHERE session_id = ?')
-          .get(sid) as any;
-        if (row && !row.revoked_at && row.pending_revoke_at) {
-          innerDb.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?').run(
-            new Date().toISOString(),
-            sid
+             ORDER BY last_seen_at DESC`,
+            [orgId, currentUser.id, nowIso],
+            orgId
           );
-          logSecurityEvent(uid, 'AUTO_TERMINATED_ON_CLOSE', { session_id: sid });
-        }
-      } catch {
-        // ignore shutdown errors
-      }
-    }, 3500);
+
+    return res.json({ current_session_id: currentUser.sid, sessions: rows });
+  } catch (err) {
+    return next(err);
   }
-  return res.json({ status: 'scheduled' });
 });
 
-authRouter.post('/logout-all', requireAuth, (req, res) => {
-  const db = getDb();
-  const currentUser = (req as any).user as AuthUser & { sid: string };
-  const now = new Date().toISOString();
-  const result = db
-    .prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
-    .run(now, currentUser.id);
-  clearSessionCookie(res, req);
-  logSecurityEvent(currentUser.id, 'LOGOUT_ALL', { revoked_count: result.changes });
-  return res.json({ status: 'logged_out_all', revoked_count: result.changes });
-});
-
-authRouter.delete('/sessions/:sessionId', requireAuth, (req, res) => {
-  const db = getDb();
-  const currentUser = (req as any).user as AuthUser & { sid: string };
-  const targetId = req.params.sessionId;
-  const target = db
-    .prepare('SELECT session_id, user_id, organisation_id FROM sessions WHERE session_id = ? AND organisation_id = ?')
-    .get(targetId, currentUser.organisation_id || DEFAULT_ORG_ID) as any;
-  if (!target) {
-    return res.status(404).json({ error: 'Session not found.' });
-  }
-  if (target.user_id !== currentUser.id && currentUser.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Forbidden: cannot revoke another user session.' });
-  }
-  db.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ? AND organisation_id = ?').run(
-    new Date().toISOString(),
-    targetId,
-    currentUser.organisation_id || DEFAULT_ORG_ID
-  );
-  if (targetId === currentUser.sid) {
+authRouter.post('/logout', async (req, res, next) => {
+  try {
+    const token = extractToken(req);
+    const user = token ? await verifyToken(token) : null;
+    if (user?.sid) {
+      const orgId = user.organisation_id || DEFAULT_ORG_ID;
+      await execute(
+        'UPDATE sessions SET revoked_at = ? WHERE session_id = ?',
+        [new Date().toISOString(), user.sid],
+        orgId
+      );
+      await logSecurityEvent(user.id, 'LOGOUT', { session_id: user.sid }, orgId);
+    }
     clearSessionCookie(res, req);
+    return res.json({ status: 'logged_out' });
+  } catch (err) {
+    return next(err);
   }
-  logSecurityEvent(currentUser.id, 'REVOKE_SESSION', { revoked_session_id: targetId }, currentUser.organisation_id || DEFAULT_ORG_ID);
-  return res.json({ status: 'revoked', session_id: targetId });
+});
+
+authRouter.post('/close-signal', async (req, res, next) => {
+  try {
+    const token = extractToken(req);
+    const user = token ? await verifyToken(token) : null;
+    if (user?.sid) {
+      const orgId = user.organisation_id || DEFAULT_ORG_ID;
+      const graceDeadline = new Date(Date.now() + 3000).toISOString();
+      await execute(
+        'UPDATE sessions SET pending_revoke_at = ? WHERE session_id = ? AND revoked_at IS NULL',
+        [graceDeadline, user.sid],
+        orgId
+      );
+      const sid = user.sid;
+      const uid = user.id;
+      setTimeout(() => {
+        void (async () => {
+          try {
+            const row = await queryOne<Record<string, any>>(
+              'SELECT pending_revoke_at, revoked_at FROM sessions WHERE session_id = ?',
+              [sid],
+              orgId
+            );
+            if (row && !row.revoked_at && row.pending_revoke_at) {
+              await execute('UPDATE sessions SET revoked_at = ? WHERE session_id = ?', [new Date().toISOString(), sid], orgId);
+              await logSecurityEvent(uid, 'AUTO_TERMINATED_ON_CLOSE', { session_id: sid }, orgId);
+            }
+          } catch {
+            // ignore shutdown errors
+          }
+        })();
+      }, 3500);
+    }
+    return res.json({ status: 'scheduled' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+authRouter.post('/logout-all', requireAuth, async (req, res, next) => {
+  try {
+    const currentUser = (req as any).user as AuthUser & { sid: string };
+    const orgId = currentUser.organisation_id || DEFAULT_ORG_ID;
+    const now = new Date().toISOString();
+    const result = await execute(
+      'UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL',
+      [now, currentUser.id],
+      orgId
+    );
+    clearSessionCookie(res, req);
+    await logSecurityEvent(currentUser.id, 'LOGOUT_ALL', { revoked_count: result.changes }, orgId);
+    return res.json({ status: 'logged_out_all', revoked_count: result.changes });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+authRouter.delete('/sessions/:sessionId', requireAuth, async (req, res, next) => {
+  try {
+    const currentUser = (req as any).user as AuthUser & { sid: string };
+    const orgId = currentUser.organisation_id || DEFAULT_ORG_ID;
+    const targetId = req.params.sessionId;
+    const target = await queryOne<Record<string, any>>(
+      'SELECT session_id, user_id, organisation_id FROM sessions WHERE session_id = ? AND organisation_id = ?',
+      [targetId, orgId],
+      orgId
+    );
+    if (!target) {
+      return res.status(404).json({ error: 'Session not found.' });
+    }
+    if (target.user_id !== currentUser.id && currentUser.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Forbidden: cannot revoke another user session.' });
+    }
+    await execute(
+      'UPDATE sessions SET revoked_at = ? WHERE session_id = ? AND organisation_id = ?',
+      [new Date().toISOString(), targetId, orgId],
+      orgId
+    );
+    if (targetId === currentUser.sid) {
+      clearSessionCookie(res, req);
+    }
+    await logSecurityEvent(currentUser.id, 'REVOKE_SESSION', { revoked_session_id: targetId }, orgId);
+    return res.json({ status: 'revoked', session_id: targetId });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // ─── Tenant-Scoped Invitations (ADMIN only) ─────────────────────────
-authRouter.get('/invitations', requireRole(['ADMIN']), (req, res) => {
-  const db = getDb();
-  const orgId = getTenantId(req);
-  const rows = db
-    .prepare(
+authRouter.get('/invitations', requireRole(['ADMIN']), async (req, res, next) => {
+  try {
+    const orgId = getTenantId(req);
+    const rows = await queryAll(
       `SELECT invitation_id, organisation_id, email, role, invited_by, expires_at, accepted_at, created_at
-       FROM invitations WHERE organisation_id = ? ORDER BY created_at DESC`
-    )
-    .all(orgId);
-  return res.json({ data: rows, count: rows.length });
+       FROM invitations WHERE organisation_id = ? ORDER BY created_at DESC`,
+      [orgId],
+      orgId
+    );
+    return res.json({ data: rows, count: rows.length });
+  } catch (err) {
+    return next(err);
+  }
 });
 
-authRouter.post('/invitations', requireRole(['ADMIN']), validateBody(invitationSchema), (req, res) => {
-  const db = getDb();
-  const orgId = getTenantId(req);
-  const actorId = getActorId(req);
-  const { email, role } = req.body;
+authRouter.post('/invitations', requireRole(['ADMIN']), validateBody(invitationSchema), async (req, res, next) => {
+  try {
+    const orgId = getTenantId(req);
+    const actorId = getActorId(req);
+    const { email, role } = req.body;
 
-  const invitationId = `INV-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
-  const rawToken = crypto.randomBytes(24).toString('base64url');
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + 7 * 86400_000).toISOString();
-
-  db.prepare(
-    `INSERT INTO invitations (invitation_id, organisation_id, email, role, token_hash, invited_by, expires_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(invitationId, orgId, email.toLowerCase(), role, tokenHash, actorId, expiresAt, now.toISOString());
-
-  logSecurityEvent(actorId, 'INVITATION_CREATED', { invitation_id: invitationId, email: email.toLowerCase(), role }, orgId);
-  void sendEmail({
-    to: email.toLowerCase(),
-    subject: 'GridGuard AI — Organisation Invitation',
-    text: `You have been invited to join GridGuard AI as ${role}. Use your invitation token to accept before ${expiresAt}: ${rawToken}`,
-  });
-  return res.status(201).json({
-    data: { invitation_id: invitationId, organisation_id: orgId, email: email.toLowerCase(), role, expires_at: expiresAt },
-    invite_token: rawToken,
-  });
-});
-
-// ─── Password Reset Request (never reveals whether account exists) ───
-authRouter.post('/password-reset/request', loginRateLimiter, validateBody(passwordResetRequestSchema), (req, res) => {
-  const db = getDb();
-  const { email } = req.body;
-  const user = db.prepare('SELECT id, organisation_id FROM users WHERE lower(email) = lower(?)').get(email) as any;
-
-  if (user) {
-    const resetId = `RST-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+    const invitationId = `INV-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
     const rawToken = crypto.randomBytes(24).toString('base64url');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + 3600_000).toISOString();
+    const expiresAt = new Date(now.getTime() + 7 * 86400_000).toISOString();
 
-    db.prepare(
-      `INSERT INTO password_resets (reset_id, user_id, token_hash, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?)`
-    ).run(resetId, user.id, tokenHash, expiresAt, now.toISOString());
+    await execute(
+      `INSERT INTO invitations (invitation_id, organisation_id, email, role, token_hash, invited_by, expires_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [invitationId, orgId, email.toLowerCase(), role, tokenHash, actorId, expiresAt, now.toISOString()],
+      orgId
+    );
 
-    logSecurityEvent(user.id, 'PASSWORD_RESET_REQUESTED', { reset_id: resetId }, user.organisation_id || DEFAULT_ORG_ID);
+    await logSecurityEvent(actorId, 'INVITATION_CREATED', { invitation_id: invitationId, email: email.toLowerCase(), role }, orgId);
     void sendEmail({
       to: email.toLowerCase(),
-      subject: 'GridGuard AI — Password Reset Request',
-      text: `Use this single-use token before ${expiresAt} to reset your password: ${rawToken}`,
+      subject: 'GridGuard AI — Organisation Invitation',
+      text: `You have been invited to join GridGuard AI as ${role}. Use your invitation token to accept before ${expiresAt}: ${rawToken}`,
     });
+    return res.status(201).json({
+      data: { invitation_id: invitationId, organisation_id: orgId, email: email.toLowerCase(), role, expires_at: expiresAt },
+      invite_token: rawToken,
+    });
+  } catch (err) {
+    return next(err);
   }
-
-  return res.json({ status: 'ok', message: 'If an account matches that email, a reset link has been queued.' });
 });
 
-authRouter.post('/password-reset/confirm', loginRateLimiter, validateBody(passwordResetConfirmSchema), (req, res) => {
-  const db = getDb();
-  const { token, new_password } = req.body;
-  const tokenHash = crypto.createHash('sha256').update(String(token)).digest('hex');
-  const resetRow = db
-    .prepare('SELECT * FROM password_resets WHERE token_hash = ?')
-    .get(tokenHash) as any;
+// ─── Password Reset Request (never reveals whether account exists) ───
+authRouter.post('/password-reset/request', loginRateLimiter, validateBody(passwordResetRequestSchema), async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    const user = await queryOne<Record<string, any>>(
+      'SELECT id, organisation_id FROM users WHERE lower(email) = lower(?)',
+      [email]
+    );
 
-  if (!resetRow || resetRow.used_at || new Date(resetRow.expires_at).getTime() < Date.now()) {
-    return res.status(400).json({ error: 'Invalid or expired password reset token.' });
+    if (user) {
+      const resetId = `RST-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+      const rawToken = crypto.randomBytes(24).toString('base64url');
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + 3600_000).toISOString();
+
+      await execute(
+        `INSERT INTO password_resets (reset_id, user_id, token_hash, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        [resetId, user.id, tokenHash, expiresAt, now.toISOString()]
+      );
+
+      await logSecurityEvent(user.id, 'PASSWORD_RESET_REQUESTED', { reset_id: resetId }, user.organisation_id || DEFAULT_ORG_ID);
+      void sendEmail({
+        to: email.toLowerCase(),
+        subject: 'GridGuard AI — Password Reset Request',
+        text: `Use this single-use token before ${expiresAt} to reset your password: ${rawToken}`,
+      });
+    }
+
+    return res.json({ status: 'ok', message: 'If an account matches that email, a reset link has been queued.' });
+  } catch (err) {
+    return next(err);
   }
+});
 
-  const user = db.prepare('SELECT id, organisation_id FROM users WHERE id = ?').get(resetRow.user_id) as any;
-  if (!user) {
-    return res.status(404).json({ error: 'Account not found.' });
+authRouter.post('/password-reset/confirm', loginRateLimiter, validateBody(passwordResetConfirmSchema), async (req, res, next) => {
+  try {
+    const { token, new_password } = req.body;
+    const tokenHash = crypto.createHash('sha256').update(String(token)).digest('hex');
+    const resetRow = await queryOne<Record<string, any>>(
+      'SELECT * FROM password_resets WHERE token_hash = ?',
+      [tokenHash]
+    );
+
+    if (!resetRow || resetRow.used_at || new Date(resetRow.expires_at).getTime() < Date.now()) {
+      return res.status(400).json({ error: 'Invalid or expired password reset token.' });
+    }
+
+    const user = await queryOne<Record<string, any>>(
+      'SELECT id, organisation_id FROM users WHERE id = ?',
+      [resetRow.user_id]
+    );
+    if (!user) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    const orgId = user.organisation_id || DEFAULT_ORG_ID;
+    const now = new Date().toISOString();
+    const newHash = hashPassword(String(new_password));
+
+    await execute('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, user.id], orgId);
+    await execute('UPDATE password_resets SET used_at = ? WHERE reset_id = ?', [now, resetRow.reset_id]);
+    await execute('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', [now, user.id], orgId);
+
+    clearSessionCookie(res, req);
+    await logSecurityEvent(user.id, 'PASSWORD_RESET_COMPLETED', { reset_id: resetRow.reset_id }, orgId);
+    return res.json({ status: 'password_updated' });
+  } catch (err) {
+    return next(err);
   }
-
-  const now = new Date().toISOString();
-  const newHash = hashPassword(String(new_password));
-  const tx = db.transaction(() => {
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, user.id);
-    db.prepare('UPDATE password_resets SET used_at = ? WHERE reset_id = ?').run(now, resetRow.reset_id);
-    db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(now, user.id);
-  });
-  tx();
-
-  clearSessionCookie(res, req);
-  logSecurityEvent(user.id, 'PASSWORD_RESET_COMPLETED', { reset_id: resetRow.reset_id }, user.organisation_id || DEFAULT_ORG_ID);
-  return res.json({ status: 'password_updated' });
 });
 
 // ─── Accept Invitation (joins inviting organisation & role) ─────────
-authRouter.post('/invitations/accept', loginRateLimiter, validateBody(acceptInvitationSchema), (req, res) => {
-  const db = getDb();
-  const { token, name, password, region } = req.body;
-  const tokenHash = crypto.createHash('sha256').update(String(token)).digest('hex');
-  const invite = db
-    .prepare('SELECT * FROM invitations WHERE token_hash = ?')
-    .get(tokenHash) as any;
+authRouter.post('/invitations/accept', loginRateLimiter, validateBody(acceptInvitationSchema), async (req, res, next) => {
+  try {
+    const { token, name, password, region } = req.body;
+    const tokenHash = crypto.createHash('sha256').update(String(token)).digest('hex');
+    const invite = await queryOne<Record<string, any>>(
+      'SELECT * FROM invitations WHERE token_hash = ?',
+      [tokenHash]
+    );
 
-  if (!invite || invite.accepted_at || new Date(invite.expires_at).getTime() < Date.now()) {
-    return res.status(400).json({ error: 'Invalid or expired invitation token.' });
-  }
+    if (!invite || invite.accepted_at || new Date(invite.expires_at).getTime() < Date.now()) {
+      return res.status(400).json({ error: 'Invalid or expired invitation token.' });
+    }
 
-  const existingUser = db.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').get(invite.email);
-  if (existingUser) {
-    return res.status(409).json({ error: 'An account with this email already exists.' });
-  }
+    const existingUser = await queryOne('SELECT id FROM users WHERE lower(email) = lower(?)', [invite.email]);
+    if (existingUser) {
+      return res.status(409).json({ error: 'An account with this email already exists.' });
+    }
 
-  const userId = `USR-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
-  const now = new Date().toISOString();
-  const passwordHash = hashPassword(String(password));
+    const userId = `USR-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+    const now = new Date().toISOString();
+    const passwordHash = hashPassword(String(password));
 
-  const tx = db.transaction(() => {
-    db.prepare(
+    await execute(
       `INSERT INTO users (id, organisation_id, name, email, password_hash, role, region, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(userId, invite.organisation_id, name, invite.email, passwordHash, invite.role, region || 'Assigned Circle', now);
-    db.prepare('UPDATE invitations SET accepted_at = ? WHERE invitation_id = ?').run(now, invite.invitation_id);
-  });
-  tx();
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [userId, invite.organisation_id, name, invite.email, passwordHash, invite.role, region || 'Assigned Circle', now],
+      invite.organisation_id
+    );
+    await execute(
+      'UPDATE invitations SET accepted_at = ? WHERE invitation_id = ?',
+      [now, invite.invitation_id],
+      invite.organisation_id
+    );
 
-  logSecurityEvent(
-    userId,
-    'INVITATION_ACCEPTED',
-    { invitation_id: invite.invitation_id, role: invite.role },
-    invite.organisation_id
-  );
-  return res.status(201).json({
-    user: {
-      id: userId,
-      organisation_id: invite.organisation_id,
-      name,
-      email: invite.email,
-      role: invite.role,
-      region: region || 'Assigned Circle',
-    },
-  });
+    await logSecurityEvent(
+      userId,
+      'INVITATION_ACCEPTED',
+      { invitation_id: invite.invitation_id, role: invite.role },
+      invite.organisation_id
+    );
+    return res.status(201).json({
+      user: {
+        id: userId,
+        organisation_id: invite.organisation_id,
+        name,
+        email: invite.email,
+        role: invite.role,
+        region: region || 'Assigned Circle',
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // ─── TOTP MFA Enrollment & Verification (RFC 6238) ──────────────────
-authRouter.post('/mfa/setup', requireAuth, (req, res) => {
-  const db = getDb();
-  const currentUser = (req as any).user as AuthUser & { sid: string };
-  const secret = generateTotpSecret();
-  const enc = encryptAtRest(secret, getAuthSecret());
-
-  db.prepare('UPDATE users SET mfa_pending_secret_enc = ? WHERE id = ? AND organisation_id = ?').run(
-    enc,
-    currentUser.id,
-    currentUser.organisation_id || DEFAULT_ORG_ID
-  );
-
-  logSecurityEvent(currentUser.id, 'MFA_SETUP_STARTED', {}, currentUser.organisation_id || DEFAULT_ORG_ID);
-  return res.json({
-    secret,
-    otpauth_uri: buildOtpAuthUri(secret, currentUser.email),
-  });
-});
-
-authRouter.post('/mfa/verify', requireAuth, validateBody(mfaVerifySchema), (req, res) => {
-  const db = getDb();
-  const currentUser = (req as any).user as AuthUser & { sid: string };
-  const row = db
-    .prepare('SELECT mfa_pending_secret_enc FROM users WHERE id = ? AND organisation_id = ?')
-    .get(currentUser.id, currentUser.organisation_id || DEFAULT_ORG_ID) as any;
-
-  if (!row?.mfa_pending_secret_enc) {
-    return res.status(400).json({ error: 'No pending MFA setup found. Call /auth/mfa/setup first.' });
-  }
-
-  let secret = '';
+authRouter.post('/mfa/setup', requireAuth, async (req, res, next) => {
   try {
-    secret = decryptAtRest(row.mfa_pending_secret_enc, getAuthSecret());
-  } catch {
-    return res.status(500).json({ error: 'Failed to decrypt pending MFA secret.' });
+    const currentUser = (req as any).user as AuthUser & { sid: string };
+    const orgId = currentUser.organisation_id || DEFAULT_ORG_ID;
+    const secret = generateTotpSecret();
+    const enc = encryptAtRest(secret, getAuthSecret());
+
+    await execute(
+      'UPDATE users SET mfa_pending_secret_enc = ? WHERE id = ? AND organisation_id = ?',
+      [enc, currentUser.id, orgId],
+      orgId
+    );
+
+    await logSecurityEvent(currentUser.id, 'MFA_SETUP_STARTED', {}, orgId);
+    return res.json({
+      secret,
+      otpauth_uri: buildOtpAuthUri(secret, currentUser.email),
+    });
+  } catch (err) {
+    return next(err);
   }
-
-  if (!verifyTotpCode(secret, String(req.body.code))) {
-    return res.status(400).json({ error: 'Invalid 6-digit verification code.' });
-  }
-
-  db.prepare(
-    'UPDATE users SET mfa_enabled = 1, mfa_secret_enc = mfa_pending_secret_enc, mfa_pending_secret_enc = NULL WHERE id = ? AND organisation_id = ?'
-  ).run(currentUser.id, currentUser.organisation_id || DEFAULT_ORG_ID);
-
-  logSecurityEvent(currentUser.id, 'MFA_ENABLED', {}, currentUser.organisation_id || DEFAULT_ORG_ID);
-  return res.json({ status: 'mfa_enabled', mfa_enabled: true });
 });
 
-authRouter.post('/mfa/disable', requireAuth, validateBody(mfaDisableSchema), (req, res) => {
-  const db = getDb();
-  const currentUser = (req as any).user as AuthUser & { sid: string };
-  const row = db
-    .prepare('SELECT password_hash, mfa_enabled, mfa_secret_enc FROM users WHERE id = ? AND organisation_id = ?')
-    .get(currentUser.id, currentUser.organisation_id || DEFAULT_ORG_ID) as any;
+authRouter.post('/mfa/verify', requireAuth, validateBody(mfaVerifySchema), async (req, res, next) => {
+  try {
+    const currentUser = (req as any).user as AuthUser & { sid: string };
+    const orgId = currentUser.organisation_id || DEFAULT_ORG_ID;
+    const row = await queryOne<Record<string, any>>(
+      'SELECT mfa_pending_secret_enc FROM users WHERE id = ? AND organisation_id = ?',
+      [currentUser.id, orgId],
+      orgId
+    );
 
-  if (!row || !verifyPassword(String(req.body.password), row.password_hash)) {
-    return res.status(401).json({ error: 'Invalid password.' });
+    if (!row?.mfa_pending_secret_enc) {
+      return res.status(400).json({ error: 'No pending MFA setup found. Call /auth/mfa/setup first.' });
+    }
+
+    let secret = '';
+    try {
+      secret = decryptAtRest(row.mfa_pending_secret_enc, getAuthSecret());
+    } catch {
+      return res.status(500).json({ error: 'Failed to decrypt pending MFA secret.' });
+    }
+
+    if (!verifyTotpCode(secret, String(req.body.code))) {
+      return res.status(400).json({ error: 'Invalid 6-digit verification code.' });
+    }
+
+    await execute(
+      'UPDATE users SET mfa_enabled = ?, mfa_secret_enc = mfa_pending_secret_enc, mfa_pending_secret_enc = NULL WHERE id = ? AND organisation_id = ?',
+      [boolValue(true), currentUser.id, orgId],
+      orgId
+    );
+
+    await logSecurityEvent(currentUser.id, 'MFA_ENABLED', {}, orgId);
+    return res.json({ status: 'mfa_enabled', mfa_enabled: true });
+  } catch (err) {
+    return next(err);
   }
-  if (Number(row.mfa_enabled) !== 1 || !row.mfa_secret_enc) {
-    return res.status(400).json({ error: 'MFA is not currently enabled.' });
+});
+
+authRouter.post('/mfa/disable', requireAuth, validateBody(mfaDisableSchema), async (req, res, next) => {
+  try {
+    const currentUser = (req as any).user as AuthUser & { sid: string };
+    const orgId = currentUser.organisation_id || DEFAULT_ORG_ID;
+    const row = await queryOne<Record<string, any>>(
+      'SELECT password_hash, mfa_enabled, mfa_secret_enc FROM users WHERE id = ? AND organisation_id = ?',
+      [currentUser.id, orgId],
+      orgId
+    );
+
+    if (!row || !verifyPassword(String(req.body.password), row.password_hash)) {
+      return res.status(401).json({ error: 'Invalid password.' });
+    }
+    if (!row.mfa_enabled || !row.mfa_secret_enc) {
+      return res.status(400).json({ error: 'MFA is not currently enabled.' });
+    }
+
+    const secret = decryptAtRest(row.mfa_secret_enc, getAuthSecret());
+    if (!verifyTotpCode(secret, String(req.body.code))) {
+      return res.status(401).json({ error: 'Invalid 6-digit MFA code.' });
+    }
+
+    await execute(
+      'UPDATE users SET mfa_enabled = ?, mfa_secret_enc = NULL, mfa_pending_secret_enc = NULL WHERE id = ? AND organisation_id = ?',
+      [boolValue(false), currentUser.id, orgId],
+      orgId
+    );
+
+    await logSecurityEvent(currentUser.id, 'MFA_DISABLED', {}, orgId);
+    return res.json({ status: 'mfa_disabled', mfa_enabled: false });
+  } catch (err) {
+    return next(err);
   }
-
-  const secret = decryptAtRest(row.mfa_secret_enc, getAuthSecret());
-  if (!verifyTotpCode(secret, String(req.body.code))) {
-    return res.status(401).json({ error: 'Invalid 6-digit MFA code.' });
-  }
-
-  db.prepare(
-    'UPDATE users SET mfa_enabled = 0, mfa_secret_enc = NULL, mfa_pending_secret_enc = NULL WHERE id = ? AND organisation_id = ?'
-  ).run(currentUser.id, currentUser.organisation_id || DEFAULT_ORG_ID);
-
-  logSecurityEvent(currentUser.id, 'MFA_DISABLED', {}, currentUser.organisation_id || DEFAULT_ORG_ID);
-  return res.json({ status: 'mfa_disabled', mfa_enabled: false });
 });
