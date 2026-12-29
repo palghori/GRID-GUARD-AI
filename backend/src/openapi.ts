@@ -59,6 +59,7 @@ export const openApiSpec = {
       post: { summary: 'Register device and issue one-time credential (ADMIN, OPERATOR)', responses: { '201': { description: 'Device created' }, '404': { description: 'Asset not found' } } },
     },
     '/devices/{deviceId}/revoke': { post: { summary: 'Revoke device credential immediately (ADMIN)', responses: { '200': { description: 'Revoked' } } } },
+    '/devices/health': { get: { summary: 'Tenant-scoped telemetry pipeline health metrics', responses: { '200': { description: 'Pipeline counters' } } } },
     '/ingest/telemetry': { post: { summary: 'Per-device authenticated v1 telemetry envelope ingest (X-Device-Id + X-Device-Key)', security: [], responses: { '201': { description: 'Accepted' }, '200': { description: 'Duplicate ignored (idempotent)' }, '401': { description: 'Invalid credentials' }, '403': { description: 'Revoked or unauthorized asset' } } } },
     '/sensors/{assetId}': { get: { summary: 'Get time-series sensor readings for a tenant asset', responses: { '200': { description: 'Readings list' }, '404': { description: 'Asset not found in organisation' } } } },
     '/alerts': { get: { summary: 'List tenant-scoped alerts', responses: { '200': { description: 'Alerts list' } } } },

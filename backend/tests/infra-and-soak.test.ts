@@ -84,7 +84,7 @@ test('500-device soak test replays forced disconnects with zero lost readings', 
   assert.equal(summary.lost, 0);
 });
 
-test('markOfflineDevices flags stale active devices without touching fresh or revoked devices', () => {
+test('markOfflineDevices flags stale active devices without touching fresh or revoked devices', async () => {
   const db = getDb();
   const staleTs = new Date(Date.now() - 45 * 60_000).toISOString();
   const freshTs = new Date().toISOString();
@@ -93,7 +93,7 @@ test('markOfflineDevices flags stale active devices without touching fresh or re
   db.prepare("UPDATE devices SET status = 'ACTIVE', last_seen_at = ? WHERE device_id = 'DEV-SOAK-002'").run(freshTs);
   db.prepare("UPDATE devices SET status = 'REVOKED', last_seen_at = ? WHERE device_id = 'DEV-SOAK-003'").run(staleTs);
 
-  const res = markOfflineDevices(15);
+  const res = await markOfflineDevices(15);
   assert.ok(res.marked >= 1);
 
   const statuses = new Map(
@@ -108,7 +108,7 @@ test('markOfflineDevices flags stale active devices without touching fresh or re
   assert.equal(statuses.get('DEV-SOAK-003'), 'REVOKED');
 });
 
-test('enforceRawRetention purges old rows only when an hourly rollup exists', () => {
+test('enforceRawRetention purges old rows only when an hourly rollup exists', async () => {
   const db = getDb();
   const oldTs = '2020-01-01T10:15:00.000Z';
   const oldBucket = '2020-01-01T10:00:00.000Z';
@@ -125,7 +125,7 @@ test('enforceRawRetention purges old rows only when an hourly rollup exists', ()
      VALUES ('ORG-SOAK', 'DT-SOAK-001', ?, 1, 0, 40.0)`
   ).run(oldBucket);
 
-  const res = enforceRawRetention(90);
+  const res = await enforceRawRetention(90);
   assert.equal(res.deleted, 1);
 
   const remainingOld = db

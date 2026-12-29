@@ -14,6 +14,11 @@ import { getActorId, getTenantId, requireRole } from './auth';
 export const devicesRouter = Router();
 export const ingestRouter = Router();
 
+export interface IngestResult {
+  httpStatus: number;
+  body: Record<string, any>;
+}
+
 const registerDeviceSchema = z.object({
   asset_id: z.string().trim().min(1).max(80),
   protocol: z.enum(['MQTT_TLS', 'MODBUS_TCP', 'CSV_BATCH']).default('MQTT_TLS'),
@@ -92,6 +97,179 @@ async function recomputeHourlyBucket(orgId: string, assetId: string, bucketHour:
     orgId
   );
 }
+
+/**
+ * Single shared idempotent ingestion path for BOTH HTTP (/api/v1/ingest/telemetry)
+ * and MQTT broker worker (gridguard/<org>/devices/<deviceId>/telemetry).
+ */
+export async function ingestTelemetryEnvelope(params: {
+  headerDeviceId: string;
+  headerKey: string;
+  expectedOrgId?: string;
+  envelope: TelemetryEnvelope;
+}): Promise<IngestResult> {
+  const { headerDeviceId, headerKey, expectedOrgId, envelope } = params;
+
+  if (!headerDeviceId || !headerKey) {
+    return { httpStatus: 401, body: { error: 'X-Device-Id and X-Device-Key headers are required.' } };
+  }
+  if (headerDeviceId !== envelope.device_id) {
+    return { httpStatus: 403, body: { error: 'Header X-Device-Id does not match payload device_id.' } };
+  }
+
+  const device = await queryOne<Record<string, any>>(
+    'SELECT * FROM devices WHERE device_id = ?',
+    [headerDeviceId]
+  );
+  if (!device || !verifyDeviceKey(headerKey, device.credential_hash)) {
+    return { httpStatus: 401, body: { error: 'Invalid device credentials.' } };
+  }
+  if (expectedOrgId && device.organisation_id !== expectedOrgId) {
+    return { httpStatus: 403, body: { error: 'Device does not belong to topic organisation.' } };
+  }
+  if (device.status === 'REVOKED') {
+    return { httpStatus: 403, body: { error: 'Device credential has been revoked.' } };
+  }
+  if (device.asset_id && device.asset_id !== envelope.asset_id) {
+    return { httpStatus: 403, body: { error: 'Device is not authorized to publish for this asset_id.' } };
+  }
+
+  const orgId = device.organisation_id;
+  const existingSeq = await queryOne(
+    'SELECT device_id FROM sensor_readings WHERE organisation_id = ? AND device_id = ? AND sequence_number = ? LIMIT 1',
+    [orgId, envelope.device_id, envelope.sequence_number],
+    orgId
+  );
+
+  if (existingSeq) {
+    return {
+      httpStatus: 200,
+      body: {
+        status: 'duplicate',
+        accepted: false,
+        device_id: envelope.device_id,
+        sequence_number: envelope.sequence_number,
+      },
+    };
+  }
+
+  const latestExisting = await queryOne<{ timestamp?: string }>(
+    'SELECT timestamp FROM sensor_readings WHERE organisation_id = ? AND asset_id = ? ORDER BY timestamp DESC LIMIT 1',
+    [orgId, envelope.asset_id],
+    orgId
+  );
+
+  const isLate = Boolean(
+    latestExisting?.timestamp && new Date(envelope.timestamp).getTime() < new Date(latestExisting.timestamp).getTime()
+  );
+
+  const { effectiveQuality, issues } = evaluateTelemetryQuality(envelope);
+  const m = (key: string) => envelope.measurements[key]?.value ?? null;
+
+  await execute(
+    `INSERT INTO sensor_readings (
+       organisation_id, asset_id, device_id, sequence_number, quality_flag,
+       timestamp, temperature, winding_temperature, hotspot_temperature,
+       oil_temperature, load_percent, current_a, voltage_kv, power_factor,
+       harmonic_distortion, current_unbalance, voltage_unbalance, oil_moisture, hydrogen
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      orgId,
+      envelope.asset_id,
+      envelope.device_id,
+      envelope.sequence_number,
+      effectiveQuality,
+      envelope.timestamp,
+      m('temperature'),
+      m('winding_temperature'),
+      m('hotspot_temperature'),
+      m('oil_temperature'),
+      m('load_percent'),
+      m('current_a'),
+      m('voltage_kv'),
+      m('power_factor'),
+      m('harmonic_distortion'),
+      m('current_unbalance'),
+      m('voltage_unbalance'),
+      m('oil_moisture'),
+      m('hydrogen'),
+    ],
+    orgId
+  );
+
+  const bucketHour = toHourBucket(envelope.timestamp);
+  await recomputeHourlyBucket(orgId, envelope.asset_id, bucketHour);
+
+  await execute(
+    "UPDATE devices SET status = 'ACTIVE', last_seen_at = ? WHERE device_id = ? AND organisation_id = ?",
+    [new Date().toISOString(), envelope.device_id, orgId],
+    orgId
+  );
+
+  return {
+    httpStatus: 201,
+    body: {
+      status: 'accepted',
+      accepted: true,
+      device_id: envelope.device_id,
+      sequence_number: envelope.sequence_number,
+      quality_flag: effectiveQuality,
+      late: isLate,
+      quality_issues: issues,
+    },
+  };
+}
+
+// ─── Pipeline Health Summary (tenant-scoped) ────────────────────────
+devicesRouter.get('/health', async (req, res, next) => {
+  try {
+    const orgId = getTenantId(req);
+    const since24h = new Date(Date.now() - 24 * 3600_000).toISOString();
+
+    const [deviceCounts, readingCounts, badCounts, rollupCounts] = await Promise.all([
+      queryOne<Record<string, any>>(
+        `SELECT
+           COUNT(*) as total_devices,
+           SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END) as active_devices,
+           SUM(CASE WHEN status = 'OFFLINE' THEN 1 ELSE 0 END) as offline_devices,
+           SUM(CASE WHEN status = 'REVOKED' THEN 1 ELSE 0 END) as revoked_devices
+         FROM devices WHERE organisation_id = ?`,
+        [orgId],
+        orgId
+      ),
+      queryOne<{ c: number | string }>(
+        'SELECT COUNT(*) as c FROM sensor_readings WHERE organisation_id = ? AND timestamp >= ?',
+        [orgId, since24h],
+        orgId
+      ),
+      queryOne<{ c: number | string }>(
+        "SELECT COUNT(*) as c FROM sensor_readings WHERE organisation_id = ? AND timestamp >= ? AND quality_flag = 'BAD'",
+        [orgId, since24h],
+        orgId
+      ),
+      queryOne<{ c: number | string }>(
+        'SELECT COUNT(*) as c FROM sensor_rollups_hourly WHERE organisation_id = ?',
+        [orgId],
+        orgId
+      ),
+    ]);
+
+    return res.json({
+      total_devices: toCount(deviceCounts?.total_devices),
+      active_devices: toCount(deviceCounts?.active_devices),
+      offline_devices: toCount(deviceCounts?.offline_devices),
+      revoked_devices: toCount(deviceCounts?.revoked_devices),
+      readings_last_24h: toCount(readingCounts?.c),
+      bad_readings_last_24h: toCount(badCounts?.c),
+      hourly_rollups_total: toCount(rollupCounts?.c),
+      retention_days: DEFAULT_RAW_RETENTION_DAYS,
+      mqtt_worker_enabled: process.env.MQTT_WORKER_ENABLED === 'true',
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
 
 // ─── Device Registry (authenticated users) ──────────────────────────
 devicesRouter.get('/', async (req, res, next) => {
@@ -210,109 +388,12 @@ devicesRouter.post('/sweep-offline', requireRole(['ADMIN', 'OPERATOR']), validat
 // ─── Per-Device Authenticated Telemetry Ingestion (v1 envelope) ──────
 ingestRouter.post('/telemetry', validateBody(telemetryEnvelopeSchema), async (req, res, next) => {
   try {
-    const envelope = req.body as TelemetryEnvelope;
-    const headerDeviceId = String(req.headers['x-device-id'] || '').trim();
-    const headerKey = String(req.headers['x-device-key'] || '').trim();
-
-    if (!headerDeviceId || !headerKey) {
-      return res.status(401).json({ error: 'X-Device-Id and X-Device-Key headers are required.' });
-    }
-    if (headerDeviceId !== envelope.device_id) {
-      return res.status(403).json({ error: 'Header X-Device-Id does not match payload device_id.' });
-    }
-
-    const device = await queryOne<Record<string, any>>(
-      'SELECT * FROM devices WHERE device_id = ?',
-      [headerDeviceId]
-    );
-    if (!device || !verifyDeviceKey(headerKey, device.credential_hash)) {
-      return res.status(401).json({ error: 'Invalid device credentials.' });
-    }
-    if (device.status === 'REVOKED') {
-      return res.status(403).json({ error: 'Device credential has been revoked.' });
-    }
-    if (device.asset_id && device.asset_id !== envelope.asset_id) {
-      return res.status(403).json({ error: 'Device is not authorized to publish for this asset_id.' });
-    }
-
-    const orgId = device.organisation_id;
-    const existingSeq = await queryOne(
-      'SELECT device_id FROM sensor_readings WHERE organisation_id = ? AND device_id = ? AND sequence_number = ? LIMIT 1',
-      [orgId, envelope.device_id, envelope.sequence_number],
-      orgId
-    );
-
-    if (existingSeq) {
-      return res.status(200).json({
-        status: 'duplicate',
-        accepted: false,
-        device_id: envelope.device_id,
-        sequence_number: envelope.sequence_number,
-      });
-    }
-
-    const latestExisting = await queryOne<{ timestamp?: string }>(
-      'SELECT timestamp FROM sensor_readings WHERE organisation_id = ? AND asset_id = ? ORDER BY timestamp DESC LIMIT 1',
-      [orgId, envelope.asset_id],
-      orgId
-    );
-
-    const isLate = Boolean(
-      latestExisting?.timestamp && new Date(envelope.timestamp).getTime() < new Date(latestExisting.timestamp).getTime()
-    );
-
-    const { effectiveQuality, issues } = evaluateTelemetryQuality(envelope);
-    const m = (key: string) => envelope.measurements[key]?.value ?? null;
-
-    await execute(
-      `INSERT INTO sensor_readings (
-         organisation_id, asset_id, device_id, sequence_number, quality_flag,
-         timestamp, temperature, winding_temperature, hotspot_temperature,
-         oil_temperature, load_percent, current_a, voltage_kv, power_factor,
-         harmonic_distortion, current_unbalance, voltage_unbalance, oil_moisture, hydrogen
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        orgId,
-        envelope.asset_id,
-        envelope.device_id,
-        envelope.sequence_number,
-        effectiveQuality,
-        envelope.timestamp,
-        m('temperature'),
-        m('winding_temperature'),
-        m('hotspot_temperature'),
-        m('oil_temperature'),
-        m('load_percent'),
-        m('current_a'),
-        m('voltage_kv'),
-        m('power_factor'),
-        m('harmonic_distortion'),
-        m('current_unbalance'),
-        m('voltage_unbalance'),
-        m('oil_moisture'),
-        m('hydrogen'),
-      ],
-      orgId
-    );
-
-    const bucketHour = toHourBucket(envelope.timestamp);
-    await recomputeHourlyBucket(orgId, envelope.asset_id, bucketHour);
-
-    await execute(
-      "UPDATE devices SET status = 'ACTIVE', last_seen_at = ? WHERE device_id = ? AND organisation_id = ?",
-      [new Date().toISOString(), envelope.device_id, orgId],
-      orgId
-    );
-
-    return res.status(201).json({
-      status: 'accepted',
-      accepted: true,
-      device_id: envelope.device_id,
-      sequence_number: envelope.sequence_number,
-      quality_flag: effectiveQuality,
-      late: isLate,
-      quality_issues: issues,
+    const result = await ingestTelemetryEnvelope({
+      headerDeviceId: String(req.headers['x-device-id'] || '').trim(),
+      headerKey: String(req.headers['x-device-key'] || '').trim(),
+      envelope: req.body as TelemetryEnvelope,
     });
+    return res.status(result.httpStatus).json(result.body);
   } catch (err) {
     return next(err);
   }
