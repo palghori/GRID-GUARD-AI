@@ -30,7 +30,7 @@ import { backfillSampleReadingsIfEmpty } from './db/backfillReadings';
 import { openApiSpec } from './openapi';
 import { startTelemetryListeners } from './services/telemetryStream';
 import { startMaintenanceSchedulers, stopMaintenanceSchedulers } from './services/maintenance';
-import { startMqttWorker, stopMqttWorker } from './services/mqttWorker';
+import { getMqttWorkerStatus, startMqttWorker, stopMqttWorker } from './services/mqttWorker';
 import {
   createRateLimiter,
   decryptEncryptedBody,
@@ -146,6 +146,7 @@ app.get('/api/status', async (_req, res) => {
     ml_service: process.env.ML_SERVICE_URL || 'http://localhost:8000',
     asset_count: assetCount,
     email_configured: Boolean(process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim()),
+    mqtt: getMqttWorkerStatus(),
     timestamp: new Date().toISOString(),
   });
 });
