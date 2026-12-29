@@ -8,8 +8,10 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
-import { initializeDatabase, getDb, closeDb } from './database';
+import { initializeDatabase, closeDb } from './database';
 import { checkDatabaseHealth, getDatabaseDriver } from './db/adapter';
+import { queryOne, toCount } from './db/query';
+import { seedPostgresIfEmpty } from './db/seedPostgres';
 import { assetsRouter } from './routes/assets';
 import { sensorsRouter } from './routes/sensors';
 import { incidentsRouter } from './routes/incidents';
@@ -124,9 +126,14 @@ app.get('/api/security/public-key', (_req, res) => {
 });
 
 // ─── System Status ──────────────────────────────────────────────────
-app.get('/api/status', (_req, res) => {
-  const db = getDb();
-  const assetCount = db.prepare('SELECT COUNT(*) as count FROM assets').get() as any;
+app.get('/api/status', async (_req, res) => {
+  let assetCount = 0;
+  try {
+    const row = await queryOne<{ count: number | string }>('SELECT COUNT(*) as count FROM assets');
+    assetCount = toCount(row?.count);
+  } catch {
+    assetCount = 0;
+  }
   res.json({
     status: 'online',
     service: 'gridguard-backend',
@@ -135,7 +142,7 @@ app.get('/api/status', (_req, res) => {
     database_driver: getDatabaseDriver(),
     data_mode: 'DEMO',
     ml_service: process.env.ML_SERVICE_URL || 'http://localhost:8000',
-    asset_count: assetCount?.count || 0,
+    asset_count: assetCount,
     email_configured: Boolean(process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim()),
     timestamp: new Date().toISOString(),
   });
@@ -164,6 +171,11 @@ app.listen(PORT, () => {
   console.log(`   🔌 Mode: LIVE + RBAC\n`);
   startTelemetryListeners();
   startMaintenanceSchedulers();
+  if (getDatabaseDriver() === 'postgres') {
+    seedPostgresIfEmpty().catch((err) => {
+      console.error('[SEED-PG] Startup seed failed:', err instanceof Error ? err.message : err);
+    });
+  }
 });
 
 // Graceful shutdown
