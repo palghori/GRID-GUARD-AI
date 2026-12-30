@@ -5,6 +5,11 @@ import { getDatabaseDriver } from '../db/adapter';
 import { execute, queryAll, queryOne } from '../db/query';
 import { validateBody } from '../middleware/validate';
 import { getActorId, getTenantId, requireAuth, requireRole } from './auth';
+import {
+  ADVISOR_MODEL_VERSION,
+  ATC_MODEL_VERSION,
+  computeDataFreshness,
+} from '../services/intelligence';
 
 const surgicalApplySchema = z.object({
   action_title: z.string().trim().max(300).optional(),
@@ -125,20 +130,36 @@ async function computeAtcFallback(orgId: string) {
     const atcLossPct = Number((technicalLossPct + unexplainedDeltaPct).toFixed(2));
 
     let classification = 'NORMAL_LOSS';
+    let statusLabel = 'NORMAL';
     let evidence = `Losses within technical baseline (${technicalLossPct.toFixed(1)}%)`;
+    const reasons: string[] = [evidence];
 
     if (unexplainedDeltaPct >= 6.5 && hotspot < 96) {
       classification = 'SUSPECTED_HOOKING_THEFT';
+      statusLabel = 'NEEDS_INSPECTION';
       suspectedTheftCount += 1;
-      evidence = `Off-peak load ratio ${nightRatio.toFixed(2)}x with PF ${pf.toFixed(2)} & ${unbalance.toFixed(
+      evidence = `Needs inspection: off-peak load ratio ${nightRatio.toFixed(2)}x with PF ${pf.toFixed(2)} & ${unbalance.toFixed(
         1
-      )}% phase unbalance while winding hotspot stays ${hotspot.toFixed(1)}°C`;
+      )}% phase unbalance while winding hotspot stays ${hotspot.toFixed(1)}°C (not proof of theft)`;
+      reasons.length = 0;
+      reasons.push(
+        `Off-peak/day load ratio ${nightRatio.toFixed(2)}x (> 0.62 baseline)`,
+        `Power factor ${pf.toFixed(2)}, current unbalance ${unbalance.toFixed(1)}%`,
+        `Hotspot ${hotspot.toFixed(1)}°C below thermal overload range (< 96°C)`,
+        'Statistical flag only — requires physical meter and feeder inspection.'
+      );
     } else if (hotspot >= 92 || loadPct >= 88) {
       classification = 'TECHNICAL_OVERLOAD';
+      statusLabel = 'THERMAL_OVERLOAD';
       technicalOverloadCount += 1;
       evidence = `Thermal stress (${hotspot.toFixed(1)}°C hotspot at ${loadPct.toFixed(1)}% load, ${ambient.toFixed(
         1
       )}°C ambient) indicates genuine copper/oil heating`;
+      reasons.length = 0;
+      reasons.push(
+        `Hotspot ${hotspot.toFixed(1)}°C / Load ${loadPct.toFixed(1)}%`,
+        `Ambient ${ambient.toFixed(1)}°C`
+      );
     }
 
     const estMonthlyLeakageLakhs = Number(
@@ -155,6 +176,9 @@ async function computeAtcFallback(orgId: string) {
       region: a.region,
       zone: a.zone || a.region,
       classification,
+      status_label: statusLabel,
+      disclaimer:
+        'Statistical indicator only — flagged strictly as "needs inspection" and NEVER as proof of electricity theft.',
       technical_loss_pct: technicalLossPct,
       unexplained_delta_pct: unexplainedDeltaPct,
       atc_loss_pct: atcLossPct,
@@ -163,6 +187,10 @@ async function computeAtcFallback(orgId: string) {
       current_unbalance_pct: Number(unbalance.toFixed(1)),
       hotspot_temp_c: Number(hotspot.toFixed(1)),
       evidence,
+      reasons,
+      data_freshness: computeDataFreshness(a.timestamp),
+      model_version: ATC_MODEL_VERSION,
+      is_simulated: true,
     };
   });
 
@@ -177,9 +205,14 @@ async function computeAtcFallback(orgId: string) {
     summary: {
       total_analyzed: items.length,
       suspected_theft_count: suspectedTheftCount,
+      needs_inspection_count: suspectedTheftCount,
       technical_overload_count: technicalOverloadCount,
       est_monthly_leakage_lakhs: Number(totalLeakageLakhs.toFixed(2)),
     },
+    model_version: ATC_MODEL_VERSION,
+    is_simulated: true,
+    disclaimer:
+      'All AT&C theft flags are statistical "needs inspection" indicators only — never proof of theft.',
     items,
     timestamp: new Date().toISOString(),
   };
@@ -258,6 +291,10 @@ async function computeSurgicalAdvisorFallback(orgId: string) {
       hours_to_failure_gained: hoursGained,
       action_title: actionTitle,
       action_steps: actionSteps,
+      reasons: actionSteps,
+      data_freshness: computeDataFreshness(a.timestamp),
+      model_version: ADVISOR_MODEL_VERSION,
+      is_simulated: true,
     };
   });
 
@@ -272,6 +309,8 @@ async function computeSurgicalAdvisorFallback(orgId: string) {
       customers_protected_from_blackout: totalCustomersProtected,
       total_hours_margin_gained: totalHoursGained,
     },
+    model_version: ADVISOR_MODEL_VERSION,
+    is_simulated: true,
     recommendations,
     timestamp: new Date().toISOString(),
   };
