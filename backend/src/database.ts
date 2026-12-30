@@ -252,6 +252,63 @@ function runMigrations(target: Database.Database): void {
 
     migrateV4();
   }
+
+  if (!applied.has('005_phase6_customer_readiness')) {
+    const migrateV5 = target.transaction(() => {
+      target.exec(`
+        CREATE TABLE IF NOT EXISTS support_tickets (
+          ticket_id       TEXT PRIMARY KEY,
+          organisation_id TEXT NOT NULL REFERENCES organisations(organisation_id) ON DELETE CASCADE,
+          created_by      TEXT NOT NULL,
+          subject         TEXT NOT NULL,
+          description     TEXT NOT NULL,
+          category        TEXT NOT NULL DEFAULT 'GENERAL' CHECK(category IN ('GENERAL','TELEMETRY','ALERTING','HARDWARE','BILLING','SECURITY')),
+          priority        TEXT NOT NULL DEFAULT 'MEDIUM' CHECK(priority IN ('LOW','MEDIUM','HIGH','CRITICAL')),
+          status          TEXT NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','IN_PROGRESS','RESOLVED','CLOSED')),
+          resolution_note TEXT,
+          created_at      TEXT NOT NULL,
+          updated_at      TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_support_org_status
+          ON support_tickets(organisation_id, status, created_at);
+
+        CREATE TABLE IF NOT EXISTS webhooks (
+          webhook_id      TEXT PRIMARY KEY,
+          organisation_id TEXT NOT NULL REFERENCES organisations(organisation_id) ON DELETE CASCADE,
+          name            TEXT NOT NULL,
+          target_url      TEXT NOT NULL,
+          events          TEXT NOT NULL,
+          secret_hash     TEXT NOT NULL,
+          signing_secret  TEXT NOT NULL,
+          enabled         INTEGER NOT NULL DEFAULT 1,
+          created_by      TEXT NOT NULL,
+          created_at      TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_webhooks_org
+          ON webhooks(organisation_id, enabled);
+
+        CREATE TABLE IF NOT EXISTS webhook_deliveries (
+          delivery_id     TEXT PRIMARY KEY,
+          webhook_id      TEXT NOT NULL REFERENCES webhooks(webhook_id) ON DELETE CASCADE,
+          organisation_id TEXT NOT NULL REFERENCES organisations(organisation_id) ON DELETE CASCADE,
+          event_type      TEXT NOT NULL,
+          payload_json    TEXT NOT NULL,
+          status_code     INTEGER,
+          status          TEXT NOT NULL CHECK(status IN ('DELIVERED','FAILED','BLOCKED')),
+          error           TEXT,
+          created_at      TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_wh_deliv_org
+          ON webhook_deliveries(organisation_id, created_at);
+      `);
+
+      target
+        .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)')
+        .run('005_phase6_customer_readiness', new Date().toISOString());
+    });
+
+    migrateV5();
+  }
 }
 
 export function getDb(): Database.Database {
