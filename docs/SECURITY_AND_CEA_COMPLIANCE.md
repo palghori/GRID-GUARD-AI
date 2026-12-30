@@ -26,11 +26,11 @@
 - [x] Per-device unique credentials with revocation and TLS transport.
 - [x] Machine-readable SBOM (`docs/sbom.cdx.json`) and CI secret/dependency checks.
 - [x] Documented backup/restore, rollback, and incident response runbooks.
-- [ ] Move Express API and MQTT broker from US/EU pilot tiers into India-only (`ap-south-1`) hosting.
-- [ ] Engage CERT-In empanelled auditor for independent VAPT / penetration test before production DISCOM cutover.
+- [ ] Move Express API and MQTT broker from US/EU pilot tiers into India-only (`ap-south-1`) hosting — **ready-to-deploy pack created at [deploy/india/README.md](../deploy/india/README.md)**.
+- [ ] Engage CERT-In empanelled auditor for independent VAPT / penetration test before production DISCOM cutover — **ready-to-send RFP at [docs/VAPT_SCOPE_AND_RFP.md](VAPT_SCOPE_AND_RFP.md)**.
 - [ ] Formalise CISO/CSO contact, log retention period, and CERT-In 6-hour reporting workflow.
-- [ ] Run authenticated load test (`backend/scripts/load-test.mjs`) against production-sized India host.
-- [ ] Rotate all pilot secrets (Supabase DB password, Resend key, flespi ACL token).
+- [ ] Run authenticated load test (`backend/scripts/load-test.mjs`) and 7-day / 500-device soak (`backend/scripts/run-7day-soak.sh`) against production-sized India host.
+- [x] Rotate pilot secrets (Supabase DB password, Resend API key rotated; old flespi `Standard` & test tokens deleted; test device `DEV-AF668B7A707E` revoked).
 
 ## 4. Independent Security Test Scope (Pre-Production)
 1. Broken access control & cross-tenant IDOR across all `/api/v1/*` routes.

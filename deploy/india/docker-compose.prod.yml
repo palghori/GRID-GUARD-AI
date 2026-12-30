@@ -1,0 +1,85 @@
+# GridGuard AI — India-Only (ap-south-1 Mumbai / blr1 Bengaluru) Production Stack
+# Runs Express Core API, self-hosted Eclipse Mosquitto (TLS :8883), Redis, and Caddy HTTPS.
+# Database points to managed PostgreSQL in Mumbai (Supabase ap-south-1 / AWS RDS ap-south-1).
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+    command: caddy reverse-proxy --from https://${API_DOMAIN} --to http://backend:4000
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.backend
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      MQTT_WORKER_ENABLED: "true"
+      MQTT_URL: mqtts://mosquitto:8883
+    expose:
+      - "4000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      - mosquitto
+      - redis
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "8883:8883"
+    volumes:
+      - ./mosquitto.prod.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto-acl.conf:/mosquitto/config/acl:ro
+      - ./certs:/mosquitto/certs:ro
+      - ./mosquitto-passwd:/mosquitto/config/passwd:ro
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+
+  soak-runner:
+    profiles: ["soak"]
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.backend
+    env_file:
+      - .env.prod
+    command: ["sh", "/app/scripts/run-7day-soak.sh"]
+    depends_on:
+      - backend
+
+volumes:
+  caddy_data:
+  caddy_config:
+  mosquitto_data:
+  mosquitto_log:
+  redis_data:
