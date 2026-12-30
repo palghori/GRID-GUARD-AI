@@ -33,6 +33,8 @@ import { openApiSpec } from './openapi';
 import { startTelemetryListeners } from './services/telemetryStream';
 import { startMaintenanceSchedulers, stopMaintenanceSchedulers } from './services/maintenance';
 import { getMqttWorkerStatus, startMqttWorker, stopMqttWorker } from './services/mqttWorker';
+import { attachRequestId, getMetricsSnapshot, hasValidMetricsToken, recordHttpMetrics } from './services/metrics';
+import { requireRole } from './routes/auth';
 import {
   createRateLimiter,
   decryptEncryptedBody,
@@ -90,7 +92,14 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization', 'X-GG-Encrypted'],
   })
 );
+app.use(attachRequestId);
+app.use(recordHttpMetrics);
 app.use(createRateLimiter({ windowMs: 60_000, max: 300, message: 'Rate limit exceeded. Slow down requests.' }));
+const authRateLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 30,
+  message: 'Too many authentication attempts. Wait one minute and retry.',
+});
 app.use(enforceCsrfOrigin(allowedOrigins));
 app.use(express.json({ limit: '256kb' }));
 app.use(decryptEncryptedBody);
@@ -104,7 +113,7 @@ ensureDemoDataSeeded();
 
 // ─── Routes (versioned /api/v1 + backwards-compatible /api aliases) ──
 const mountApiRoutes = (base: string) => {
-  app.use(`${base}/auth`, authRouter);
+  app.use(`${base}/auth`, authRateLimiter, authRouter);
   app.use(`${base}/assets`, requireAuth, assetsRouter);
   app.use(`${base}/sensors`, requireAuth, sensorsRouter);
   app.use(`${base}/incidents`, requireAuth, incidentsRouter);
@@ -163,6 +172,27 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/health/db', async (_req, res) => {
   const health = await checkDatabaseHealth();
   return res.status(health.ok ? 200 : 503).json(health);
+});
+
+app.get('/api/metrics', (req, res, next) => {
+  if (hasValidMetricsToken(req.headers.authorization)) {
+    return res.json({
+      ...getMetricsSnapshot(),
+      database_driver: getDatabaseDriver(),
+      mqtt_connected: getMqttWorkerStatus().connected,
+      timestamp: new Date().toISOString(),
+    });
+  }
+  return requireAuth(req, res, () =>
+    requireRole(['ADMIN'])(req, res, () => {
+      return res.json({
+        ...getMetricsSnapshot(),
+        database_driver: getDatabaseDriver(),
+        mqtt_connected: getMqttWorkerStatus().connected,
+        timestamp: new Date().toISOString(),
+      });
+    })
+  );
 });
 
 // ─── Error Handler ──────────────────────────────────────────────────
