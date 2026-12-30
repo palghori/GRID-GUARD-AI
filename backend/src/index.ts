@@ -21,6 +21,7 @@ import { alertsRouter } from './routes/alerts';
 import { auditRouter } from './routes/audit';
 import { thresholdsRouter } from './routes/thresholds';
 import { healthRouter } from './routes/health';
+import { intelligenceRouter } from './routes/intelligence';
 import { weatherRouter } from './routes/weather';
 import { dashboardRouter } from './routes/dashboard';
 import { indiaIntelligenceRouter } from './routes/indiaIntelligence';
@@ -113,6 +114,7 @@ const mountApiRoutes = (base: string) => {
   app.use(`${base}/audit`, requireAuth, auditRouter);
   app.use(`${base}/thresholds`, requireAuth, thresholdsRouter);
   app.use(`${base}/health-scores`, requireAuth, healthRouter);
+  app.use(`${base}/intelligence`, requireAuth, intelligenceRouter);
   app.use(`${base}/weather`, requireAuth, weatherRouter);
   app.use(`${base}/dashboard`, requireAuth, dashboardRouter);
   app.use(`${base}/devices`, requireAuth, devicesRouter);

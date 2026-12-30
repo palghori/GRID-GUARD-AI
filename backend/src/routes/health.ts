@@ -1,12 +1,19 @@
 import { Router } from 'express';
 import { execute, queryAll, queryOne, toCount } from '../db/query';
+import {
+  computeAssetBaselineAnomalies,
+  computeAssetTrends,
+  computeDataFreshness,
+  getCrewFeedbackSummary,
+  RULES_MODEL_VERSION,
+} from '../services/intelligence';
 import { getTenantId } from './auth';
 
 export const healthRouter = Router();
 
 /**
- * Condition Engine — computes health scores from sensor data and thresholds.
- * This is a deterministic rules-based engine, NOT an ML model.
+ * Transparent Condition Engine — deterministic threshold rules, trend slopes,
+ * and per-transformer baseline z-score anomaly detection (NOT an unvalidated ML model).
  */
 async function computeHealthScore(assetId: string, orgId?: string): Promise<any> {
   const asset = await queryOne<Record<string, any>>(
@@ -20,9 +27,9 @@ async function computeHealthScore(assetId: string, orgId?: string): Promise<any>
   const resolvedOrgId = orgId || asset.organisation_id;
   const ninetyDaysAgo = new Date(Date.now() - 90 * 86400_000).toISOString();
 
-  const [latest, thresholds, incidentRow] = await Promise.all([
-    queryOne<Record<string, any>>(
-      'SELECT * FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? ORDER BY timestamp DESC LIMIT 1',
+  const [recentDesc, thresholds, incidentRow] = await Promise.all([
+    queryAll<Record<string, any>>(
+      'SELECT * FROM sensor_readings WHERE asset_id = ? AND organisation_id = ? ORDER BY timestamp DESC LIMIT 48',
       [assetId, resolvedOrgId],
       resolvedOrgId
     ),
@@ -38,38 +45,55 @@ async function computeHealthScore(assetId: string, orgId?: string): Promise<any>
     ),
   ]);
 
+  const latest = recentDesc[0] || null;
+  const readingsAsc = [...recentDesc].reverse();
+  const freshness = computeDataFreshness(latest?.timestamp);
+
   const contributors: string[] = [];
   let sensorScore = 100;
-  const anomalyScore = 100;
   let maintenanceScore = 100;
   let historicalScore = 100;
   let ageScore = 100;
 
-  if (latest) {
+  if (latest && (latest.quality_flag || 'GOOD') !== 'BAD') {
     for (const threshold of thresholds) {
       const value = latest[threshold.sensor_field];
       if (value == null) continue;
 
-      if (threshold.critical_high && value >= threshold.critical_high) {
+      if (threshold.critical_high != null && value >= threshold.critical_high) {
         sensorScore -= 25;
-        contributors.push(`${threshold.sensor_field}: CRITICAL (${value}${threshold.unit})`);
-      } else if (threshold.warning_high && value >= threshold.warning_high) {
+        contributors.push(`${threshold.sensor_field}: CRITICAL (${value}${threshold.unit || ''})`);
+      } else if (threshold.warning_high != null && value >= threshold.warning_high) {
         sensorScore -= 15;
-        contributors.push(`${threshold.sensor_field}: WARNING (${value}${threshold.unit})`);
-      } else if (threshold.watch_high && value >= threshold.watch_high) {
+        contributors.push(`${threshold.sensor_field}: WARNING (${value}${threshold.unit || ''})`);
+      } else if (threshold.watch_high != null && value >= threshold.watch_high) {
         sensorScore -= 5;
-        contributors.push(`${threshold.sensor_field}: WATCH (${value}${threshold.unit})`);
+        contributors.push(`${threshold.sensor_field}: WATCH (${value}${threshold.unit || ''})`);
       }
 
-      if (threshold.critical_low && value <= threshold.critical_low) {
+      if (threshold.critical_low != null && value <= threshold.critical_low) {
         sensorScore -= 25;
-        contributors.push(`${threshold.sensor_field}: CRITICAL LOW (${value}${threshold.unit})`);
-      } else if (threshold.warning_low && value <= threshold.warning_low) {
+        contributors.push(`${threshold.sensor_field}: CRITICAL LOW (${value}${threshold.unit || ''})`);
+      } else if (threshold.warning_low != null && value <= threshold.warning_low) {
         sensorScore -= 15;
-        contributors.push(`${threshold.sensor_field}: WARNING LOW (${value}${threshold.unit})`);
+        contributors.push(`${threshold.sensor_field}: WARNING LOW (${value}${threshold.unit || ''})`);
       }
     }
     sensorScore = Math.max(0, sensorScore);
+  } else if (!latest) {
+    contributors.push('Telemetry: NO_DATA (using maintenance/age priors only)');
+  }
+
+  // Per-transformer historical baseline anomaly detection & trend rules
+  const anomalyReport = computeAssetBaselineAnomalies(readingsAsc);
+  const trendReport = computeAssetTrends(readingsAsc);
+  const anomalyScore = anomalyReport.anomaly_score;
+
+  for (const r of anomalyReport.reasons) {
+    if (anomalyReport.anomalies.length > 0) contributors.push(r);
+  }
+  for (const r of trendReport.reasons) {
+    contributors.push(r);
   }
 
   if (asset.maintenance_status === 'OVERDUE') {
@@ -125,6 +149,16 @@ async function computeHealthScore(assetId: string, orgId?: string): Promise<any>
     historical_score: historicalScore,
     age_score: ageScore,
     contributors: JSON.stringify(contributors),
+    reasons: contributors,
+    anomaly_details: {
+      status: anomalyReport.status,
+      sample_count: anomalyReport.sample_count,
+      anomalies: anomalyReport.anomalies,
+    },
+    trends: trendReport.trends,
+    data_freshness: freshness,
+    model_version: RULES_MODEL_VERSION,
+    is_simulated: true,
     health_status: healthStatus,
   };
 }
@@ -151,6 +185,16 @@ async function persistHealthScore(orgId: string, score: any): Promise<void> {
   );
 }
 
+// GET crew feedback summary (placed before /:assetId)
+healthRouter.get('/feedback-summary', async (req, res, next) => {
+  try {
+    const orgId = getTenantId(req);
+    return res.json(await getCrewFeedbackSummary(orgId));
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // GET health score for a specific asset (compute on demand)
 healthRouter.get('/:assetId', async (req, res, next) => {
   try {
@@ -159,7 +203,7 @@ healthRouter.get('/:assetId', async (req, res, next) => {
     if (!result) return res.status(404).json({ error: 'Asset not found' });
 
     await persistHealthScore(orgId, result);
-    res.json({ data: result, data_mode: 'DEMO' });
+    res.json({ data: result, model_version: RULES_MODEL_VERSION, data_mode: 'SIMULATED' });
   } catch (err) {
     next(err);
   }
@@ -184,7 +228,7 @@ healthRouter.post('/compute-all', async (req, res, next) => {
       }
     }
 
-    res.json({ data: results, count: results.length, data_mode: 'DEMO' });
+    res.json({ data: results, count: results.length, model_version: RULES_MODEL_VERSION, data_mode: 'SIMULATED' });
   } catch (err) {
     next(err);
   }
