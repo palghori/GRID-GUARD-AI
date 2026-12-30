@@ -22,12 +22,15 @@ import {
   Database,
   Gauge,
   Layers3,
+  LifeBuoy,
   LogOut,
   Network,
   Radar,
+  Rocket,
   Search,
   Settings,
   SlidersHorizontal,
+  Smartphone,
   Users,
   Wrench,
   X,
@@ -48,6 +51,9 @@ const nav = [
   ['Crews', Users, '/crews'],
   ['Reports', BarChart3, '/reports'],
   ['Integrations', Database, '/integrations'],
+  ['Onboarding', Rocket, '/onboarding'],
+  ['Field App', Smartphone, '/field'],
+  ['Support', LifeBuoy, '/support'],
   ['Simulation', SlidersHorizontal, '/simulation'],
   ['AI Copilot', Bot, '/copilot'],
   ['Settings', Settings, '/settings'],
@@ -157,6 +163,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     if (pathname.startsWith('/crews')) return 'Crews'
     if (pathname.startsWith('/incidents')) return 'Incidents'
     if (pathname.startsWith('/weather')) return 'Weather'
+    if (pathname.startsWith('/integrations')) return 'Integrations'
+    if (pathname.startsWith('/onboarding')) return 'Onboarding'
+    if (pathname.startsWith('/field')) return 'Field App'
+    if (pathname.startsWith('/support')) return 'Support'
     const found = nav.find((n) => n[2] === pathname)
     return found ? found[0] : ''
   }
