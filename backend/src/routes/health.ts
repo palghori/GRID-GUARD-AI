@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getDatabaseDriver } from '../db/adapter';
 import { execute, queryAll, queryOne, toCount } from '../db/query';
 import {
   computeAssetBaselineAnomalies,
@@ -164,10 +165,12 @@ async function computeHealthScore(assetId: string, orgId?: string): Promise<any>
 }
 
 async function persistHealthScore(orgId: string, score: any): Promise<void> {
+  const conflictTarget =
+    getDatabaseDriver() === 'postgres' ? '(organisation_id, asset_id, timestamp)' : '(asset_id, timestamp)';
   await execute(
     `INSERT INTO health_scores (organisation_id, asset_id, timestamp, overall_score, sensor_score, anomaly_score, maintenance_score, historical_score, age_score, contributors)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(organisation_id, asset_id, timestamp) DO UPDATE SET
+     ON CONFLICT${conflictTarget} DO UPDATE SET
        overall_score = excluded.overall_score,
        sensor_score = excluded.sensor_score,
        anomaly_score = excluded.anomaly_score,
