@@ -6,6 +6,7 @@ import { execute, queryAll, queryOne } from '../db/query';
 import { validateBody } from '../middleware/validate';
 import { buildPdfReport } from '../services/incidentReport';
 import { notifyAlertEvent } from '../services/notifications';
+import { dispatchOrgWebhooks } from '../services/webhooks';
 import { getActorId, getTenantId } from './auth';
 
 export const workOrdersRouter = Router();
@@ -191,6 +192,14 @@ export async function createWorkOrderWithChecklist(params: {
     [id, params.orgId],
     params.orgId
   );
+  await dispatchOrgWebhooks(params.orgId, 'work_order.created', {
+    work_order_id: id,
+    asset_id: params.asset_id,
+    alert_id: params.alert_id || null,
+    type: params.type,
+    priority: params.priority,
+    status: initialStatus,
+  }).catch(() => 0);
   return { id, created };
 }
 
@@ -244,6 +253,13 @@ async function applyWorkOrderClosure(params: {
     subject: `[CLOSED] Work Order ${params.workOrder.work_order_id}`,
     body: `Work order ${params.workOrder.work_order_id} completed by ${params.actorId}. Resolution: ${params.resolution || 'Completed'}. Feedback: ${params.closureFeedback || 'UNKNOWN'}.`,
   });
+  await dispatchOrgWebhooks(params.orgId, 'work_order.completed', {
+    work_order_id: params.workOrder.work_order_id,
+    asset_id: params.workOrder.asset_id,
+    alert_id: params.workOrder.alert_id || null,
+    closure_feedback: params.closureFeedback || 'UNKNOWN',
+    completed_by: params.actorId,
+  }).catch(() => 0);
 }
 
 // GET all work orders with filters

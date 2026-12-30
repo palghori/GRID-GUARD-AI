@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { v4 as uuid } from 'uuid';
-import { execute } from '../db/query';
+import { getDatabaseDriver } from '../db/adapter';
+import { execute, queryAll } from '../db/query';
 
 const PRIVATE_HOST_PATTERNS = [
   /^localhost$/i,
@@ -104,6 +105,45 @@ export async function deliverWebhook(params: {
   );
 
   return { delivery_id: deliveryId, status, status_code: statusCode, signature, error };
+}
+
+export async function dispatchOrgWebhooks(
+  organisationId: string,
+  eventType: 'alert.created' | 'alert.escalated' | 'work_order.created' | 'work_order.completed' | 'ping',
+  payload: Record<string, any>
+): Promise<number> {
+  const enabledVal = getDatabaseDriver() === 'postgres' ? true : 1;
+  const hooks = await queryAll<Record<string, any>>(
+    'SELECT webhook_id, target_url, signing_secret, events FROM webhooks WHERE organisation_id = ? AND enabled = ?',
+    [organisationId, enabledVal],
+    organisationId
+  );
+
+  let dispatched = 0;
+  for (const wh of hooks) {
+    let subscribed: string[] = [];
+    try {
+      const parsed = JSON.parse(String(wh.events || '[]'));
+      if (Array.isArray(parsed)) subscribed = parsed;
+    } catch {
+      subscribed = [];
+    }
+    if (!subscribed.includes(eventType)) continue;
+    try {
+      await deliverWebhook({
+        webhookId: wh.webhook_id,
+        organisationId,
+        targetUrl: wh.target_url,
+        signingSecret: wh.signing_secret,
+        eventType,
+        payload,
+      });
+      dispatched += 1;
+    } catch (err) {
+      console.warn('[WEBHOOK] Auto-dispatch error:', err instanceof Error ? err.message : err);
+    }
+  }
+  return dispatched;
 }
 
 export function sanitizeCsvCell(value: unknown): string {
