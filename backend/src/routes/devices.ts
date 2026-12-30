@@ -9,6 +9,7 @@ import {
   telemetryEnvelopeSchema,
   TelemetryEnvelope,
 } from '../schemas/telemetry';
+import { evaluateTelemetryForAlerts } from '../services/alertEngine';
 import { getActorId, getTenantId, requireRole } from './auth';
 
 export const devicesRouter = Router();
@@ -206,6 +207,21 @@ export async function ingestTelemetryEnvelope(params: {
     orgId
   );
 
+  let alertsSummary: { created: string[]; suppressed: string[]; escalated: string[] } = {
+    created: [],
+    suppressed: [],
+    escalated: [],
+  };
+  try {
+    alertsSummary = await evaluateTelemetryForAlerts({
+      organisationId: orgId,
+      envelope,
+      effectiveQuality,
+    });
+  } catch (err) {
+    console.warn('[ALERTS] Evaluation skipped:', err instanceof Error ? err.message : err);
+  }
+
   return {
     httpStatus: 201,
     body: {
@@ -216,6 +232,7 @@ export async function ingestTelemetryEnvelope(params: {
       quality_flag: effectiveQuality,
       late: isLate,
       quality_issues: issues,
+      alerts: alertsSummary,
     },
   };
 }

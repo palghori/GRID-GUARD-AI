@@ -1,9 +1,11 @@
 import { getDatabaseDriver } from '../db/adapter';
 import { execute } from '../db/query';
 import { DEFAULT_RAW_RETENTION_DAYS } from '../schemas/telemetry';
+import { escalateOverdueAlerts } from './alertEngine';
 
 export interface MaintenanceSummary {
   offline_marked: number;
+  alerts_escalated: number;
   raw_deleted: number;
   offline_cutoff: string;
   retention_cutoff: string;
@@ -63,9 +65,11 @@ export async function runMaintenancePass(options?: {
   const retentionDays = options?.retentionDays ?? Number(process.env.RAW_RETENTION_DAYS || DEFAULT_RAW_RETENTION_DAYS);
 
   const offline = await markOfflineDevices(staleMinutes);
+  const esc = await escalateOverdueAlerts();
   const retention = await enforceRawRetention(retentionDays);
   return {
     offline_marked: offline.marked,
+    alerts_escalated: esc.escalated,
     raw_deleted: retention.deleted,
     offline_cutoff: offline.cutoff,
     retention_cutoff: retention.cutoff,
@@ -93,6 +97,13 @@ export function startMaintenanceSchedulers(): void {
           }
         })
         .catch((err) => console.error('[MAINTENANCE] Offline sweep failed:', err));
+      void escalateOverdueAlerts()
+        .then((res) => {
+          if (res.escalated > 0) {
+            console.log(`[MAINTENANCE] Escalated ${res.escalated} overdue alert(s)`);
+          }
+        })
+        .catch((err) => console.error('[MAINTENANCE] Alert escalation sweep failed:', err));
     }, 5 * 60_000);
     offlineTimer.unref();
   }
