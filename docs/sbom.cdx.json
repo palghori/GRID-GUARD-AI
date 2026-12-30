@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:10282135-a40a-46cf-818f-226f4b466433",
+  "serialNumber": "urn:uuid:4cd66f12-4aec-4b62-bb6e-eca1e3c975ff",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-30T07:52:46.273Z",
+    "timestamp": "2026-12-30T10:36:58.749Z",
     "component": {
       "type": "application",
       "name": "gridguard-ai",
@@ -170,6 +170,32 @@
     },
     {
       "type": "library",
+      "name": "mqtt",
+      "version": "5.18.1",
+      "scope": "required",
+      "purl": "pkg:npm/mqtt@5.18.1",
+      "properties": [
+        {
+          "name": "gridguard:component",
+          "value": "backend"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pg",
+      "version": "8.23.1",
+      "scope": "required",
+      "purl": "pkg:npm/pg@8.23.1",
+      "properties": [
+        {
+          "name": "gridguard:component",
+          "value": "backend"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "typescript",
       "version": "5.7.0",
       "scope": "required",
@@ -200,6 +226,19 @@
       "version": "3.24.2",
       "scope": "required",
       "purl": "pkg:npm/zod@3.24.2",
+      "properties": [
+        {
+          "name": "gridguard:component",
+          "value": "backend"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "@types/pg",
+      "version": "8.23.1",
+      "scope": "optional",
+      "purl": "pkg:npm/%40types%2Fpg@8.23.1",
       "properties": [
         {
           "name": "gridguard:component",
