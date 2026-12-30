@@ -2,6 +2,7 @@ import { v4 as uuid } from 'uuid';
 import { execute, queryAll, queryOne, toCount } from '../db/query';
 import { TelemetryEnvelope } from '../schemas/telemetry';
 import { notifyAlertEvent } from './notifications';
+import { dispatchOrgWebhooks } from './webhooks';
 
 export type AlertSeverity = 'INFO' | 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
@@ -195,6 +196,13 @@ export async function evaluateTelemetryForAlerts(params: {
           subject: `[ESCALATED ${severity}] ${title}`,
           body: message,
         });
+        await dispatchOrgWebhooks(orgId, 'alert.escalated', {
+          alert_id: openAlert.alert_id,
+          asset_id: asset.asset_id,
+          severity,
+          escalation_level: nextLevel,
+          title,
+        }).catch(() => 0);
         outcome.escalated.push(openAlert.alert_id);
       } else {
         await execute(
@@ -238,6 +246,13 @@ export async function evaluateTelemetryForAlerts(params: {
         subject: `[${severity}] ${title}`,
         body: message,
       });
+      await dispatchOrgWebhooks(orgId, 'alert.created', {
+        alert_id: alertId,
+        asset_id: asset.asset_id,
+        alert_type: alertType,
+        severity,
+        title,
+      }).catch(() => 0);
     }
     outcome.created.push(alertId);
   }
@@ -300,6 +315,13 @@ export async function escalateOverdueAlerts(options?: {
       subject: `[SLA ESCALATION L${nextLevel}] ${al.title}`,
       body: `Alert ${al.alert_id} remained unacknowledged for ${Math.round(waitMin)} min. ${al.message || ''}`,
     });
+    await dispatchOrgWebhooks(al.organisation_id, 'alert.escalated', {
+      alert_id: al.alert_id,
+      asset_id: al.asset_id,
+      severity: nextSeverity,
+      escalation_level: nextLevel,
+      wait_minutes: Math.round(waitMin),
+    }).catch(() => 0);
     escalatedIds.push(al.alert_id);
   }
 

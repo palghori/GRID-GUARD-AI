@@ -14,7 +14,7 @@ import { authRouter, ensureAuthUsersSeeded, requireAuth } from '../src/routes/au
 import { devicesRouter } from '../src/routes/devices';
 import { integrationsRouter } from '../src/routes/integrations';
 import { supportRouter } from '../src/routes/support';
-import { isSafeWebhookUrl, sanitizeCsvCell, signWebhookPayload } from '../src/services/webhooks';
+import { dispatchOrgWebhooks, isSafeWebhookUrl, sanitizeCsvCell, signWebhookPayload } from '../src/services/webhooks';
 
 let server: http.Server;
 let baseUrl: string;
@@ -207,4 +207,47 @@ test('support tickets, webhooks (HMAC + SSRF protection), and CSV formula-safe e
   assert.equal(expRes.status, 200);
   const csvOut = await expRes.text();
   assert.ok(csvOut.includes("'=SUM(1+1)"), 'Expected neutralized formula cell in CSV export');
+
+  // Automatic webhook dispatch filters by subscribed event and logs delivery cleanly
+  const prevAllow = process.env.ALLOW_PRIVATE_WEBHOOKS;
+  let receivedEvent = '';
+  let receivedSig = '';
+  const hookServer = http.createServer((req, res) => {
+    receivedEvent = String(req.headers['x-gridguard-event'] || '');
+    receivedSig = String(req.headers['x-gridguard-signature'] || '');
+    res.writeHead(200);
+    res.end('ok');
+  });
+  await new Promise<void>((resolve) => hookServer.listen(0, '127.0.0.1', resolve));
+  try {
+    process.env.ALLOW_PRIVATE_WEBHOOKS = 'true';
+    const hookPort = (hookServer.address() as { port: number }).port;
+    const localWh = await fetch(`${baseUrl}/api/v1/integrations/webhooks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({
+        name: 'Local Receiver',
+        target_url: `http://127.0.0.1:${hookPort}/hook`,
+        events: ['alert.created'],
+      }),
+    });
+    assert.equal(localWh.status, 201);
+
+    const skippedCount = await dispatchOrgWebhooks('ORG-P6-A', 'work_order.completed', { work_order_id: 'WO-1' });
+    assert.equal(skippedCount, 0);
+
+    const sentCount = await dispatchOrgWebhooks('ORG-P6-A', 'alert.created', { alert_id: 'ALT-1' });
+    assert.equal(sentCount, 1);
+    assert.equal(receivedEvent, 'alert.created');
+    assert.ok(receivedSig.startsWith('sha256='));
+
+    const delivJson = (await (
+      await fetch(`${baseUrl}/api/v1/integrations/webhooks/deliveries`, { headers: { Cookie: adminCookie } })
+    ).json()) as any;
+    assert.ok(delivJson.data.some((d: any) => d.event_type === 'alert.created' && d.status === 'DELIVERED'));
+  } finally {
+    hookServer.close();
+    if (prevAllow === undefined) delete process.env.ALLOW_PRIVATE_WEBHOOKS;
+    else process.env.ALLOW_PRIVATE_WEBHOOKS = prevAllow;
+  }
 });
