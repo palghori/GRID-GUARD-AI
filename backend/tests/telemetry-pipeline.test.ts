@@ -12,7 +12,8 @@ import { initializeDatabase, getDb, closeDb } from '../src/database';
 import { authRouter, ensureAuthUsersSeeded, requireAuth } from '../src/routes/auth';
 import { devicesRouter, ingestRouter } from '../src/routes/devices';
 import { sensorsRouter } from '../src/routes/sensors';
-import { buildScenarioEnvelope, sendEnvelopeBatch } from '../src/simulator';
+import { buildMqttTopic, buildScenarioEnvelope, sendEnvelopeBatch } from '../src/simulator';
+import { parseMqttTopic } from '../src/services/mqttWorker';
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -195,4 +196,58 @@ test('ingest enforces per-device auth, deduplicates sequence numbers, flags late
     body: JSON.stringify(buildScenarioEnvelope('normal_load', deviceId, 'DT-P2-A', 99, baseTs)),
   });
   assert.equal(afterRevoke.status, 403);
+});
+
+test('CSV batch upload parses strings, flags bad values, deduplicates, and updates hourly rollups', async () => {
+  const csvTs = new Date(Date.UTC(2026, 11, 24, 6, 15, 0)).toISOString();
+  const csv = [
+    'asset_id,device_id,sequence_number,timestamp,quality_flag,temperature,load_percent',
+    `DT-P2-A,${deviceId},700,${csvTs},GOOD,42.5,71.2`,
+    `DT-P2-A,${deviceId},701,${csvTs},GOOD,999.0,68.0`,
+    `DT-P2-A,${deviceId},702,not-a-date,GOOD,40.0,60.0`,
+    `DT-P2-B,${deviceId},703,${csvTs},GOOD,40.0,60.0`,
+  ].join('\n');
+
+  const first = await fetch(`${baseUrl}/api/v1/sensors/ingest/batch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+    body: JSON.stringify({ csv }),
+  });
+  assert.equal(first.status, 201);
+  const firstJson = (await first.json()) as any;
+  assert.equal(firstJson.ingested, 2);
+  assert.equal(firstJson.duplicates, 0);
+  assert.equal(firstJson.skipped, 2);
+  assert.equal(firstJson.flagged_bad, 1);
+
+  // Re-uploading the exact same CSV is idempotent (counts duplicates, no 500 error)
+  const second = await fetch(`${baseUrl}/api/v1/sensors/ingest/batch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+    body: JSON.stringify({ csv }),
+  });
+  assert.equal(second.status, 201);
+  const secondJson = (await second.json()) as any;
+  assert.equal(secondJson.ingested, 0);
+  assert.equal(secondJson.duplicates, 2);
+  assert.equal(secondJson.skipped, 2);
+
+  // Hourly rollup reflects the CSV hour and excludes the BAD 999C reading
+  const hourly = (await (
+    await fetch(`${baseUrl}/api/v1/sensors/DT-P2-A/hourly`, { headers: { Cookie: adminCookie } })
+  ).json()) as any;
+  const csvBucket = hourly.data.find((b: any) => b.bucket_hour === '2026-12-24T06:00:00.000Z');
+  assert.ok(csvBucket, 'Expected CSV hourly rollup bucket');
+  assert.equal(csvBucket.reading_count, 2);
+  assert.equal(csvBucket.bad_count, 1);
+  assert.equal(csvBucket.avg_temperature, 42.5);
+});
+
+test('buildMqttTopic round-trips cleanly with parseMqttTopic', () => {
+  const topic = buildMqttTopic('ORG-P2-A', 'DEV-XYZ-01');
+  assert.equal(topic, 'gridguard/ORG-P2-A/devices/DEV-XYZ-01/telemetry');
+  assert.deepEqual(parseMqttTopic(topic), {
+    organisationId: 'ORG-P2-A',
+    deviceId: 'DEV-XYZ-01',
+  });
 });

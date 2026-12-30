@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { execute, queryAll, queryOne } from '../db/query';
+import { DEFAULT_RAW_RETENTION_DAYS, PHYSICAL_RANGES, QUALITY_FLAGS, QualityFlag } from '../schemas/telemetry';
 import { getTelemetryStreamStatus } from '../services/telemetryStream';
 import { getTenantId, requireRole } from './auth';
+import { recomputeHourlyBucket, toHourBucket } from './devices';
 
 export const sensorsRouter = Router();
 
@@ -55,6 +57,22 @@ sensorsRouter.post('/stream/test-frame', requireRole(['ADMIN', 'OPERATOR']), asy
   }
 });
 
+const CSV_STRING_COLUMNS = new Set(['asset_id', 'timestamp', 'device_id', 'quality_flag']);
+
+const BATCH_NUMERIC_FIELDS = [
+  'temperature',
+  'winding_temperature',
+  'hotspot_temperature',
+  'oil_temperature',
+  'load_percent',
+  'current_a',
+  'voltage_kv',
+  'power_factor',
+  'harmonic_distortion',
+  'current_unbalance',
+  'voltage_unbalance',
+] as const;
+
 function parseCsvReadings(csvText: string): Record<string, any>[] {
   const lines = csvText
     .split(/\r?\n/)
@@ -69,11 +87,41 @@ function parseCsvReadings(csvText: string): Record<string, any>[] {
     headers.forEach((h, idx) => {
       const val = values[idx];
       if (val !== undefined && val !== '') {
-        row[h] = h === 'asset_id' || h === 'timestamp' ? val : Number(val);
+        row[h] = CSV_STRING_COLUMNS.has(h) ? val : Number(val);
       }
     });
     return row;
   });
+}
+
+function evaluateBatchRowQuality(row: Record<string, any>): {
+  effectiveQuality: QualityFlag;
+  sanitized: Record<string, number | null>;
+} {
+  const requested = String(row.quality_flag || 'GOOD').toUpperCase() as QualityFlag;
+  let effectiveQuality: QualityFlag = QUALITY_FLAGS.includes(requested) ? requested : 'GOOD';
+  const sanitized: Record<string, number | null> = {};
+
+  for (const field of BATCH_NUMERIC_FIELDS) {
+    const raw = row[field];
+    if (raw === undefined || raw === null || raw === '') {
+      sanitized[field] = null;
+      continue;
+    }
+    const num = Number(raw);
+    if (!Number.isFinite(num)) {
+      sanitized[field] = null;
+      if (effectiveQuality === 'GOOD') effectiveQuality = 'SUSPECT';
+      continue;
+    }
+    sanitized[field] = num;
+    const range = PHYSICAL_RANGES[field];
+    if (range && (num < range[0] || num > range[1])) {
+      effectiveQuality = 'BAD';
+    }
+  }
+
+  return { effectiveQuality, sanitized };
 }
 
 // POST batch telemetry ingestion (JSON array or CSV string for DTU / Smart Meter onboarding)
@@ -96,12 +144,15 @@ sensorsRouter.post('/ingest/batch', requireRole(['ADMIN', 'OPERATOR']), async (r
     }
 
     let ingested = 0;
+    let duplicates = 0;
     let skipped = 0;
+    let flaggedBad = 0;
     const errors: string[] = [];
+    const affectedBuckets = new Map<string, { assetId: string; bucketHour: string }>();
 
     for (let idx = 0; idx < rows.length; idx++) {
       const r = rows[idx];
-      const assetId = r.asset_id;
+      const assetId = String(r.asset_id || '').trim();
       const owned = assetId
         ? await queryOne('SELECT asset_id FROM assets WHERE asset_id = ? AND organisation_id = ?', [assetId, orgId], orgId)
         : null;
@@ -110,6 +161,38 @@ sensorsRouter.post('/ingest/batch', requireRole(['ADMIN', 'OPERATOR']), async (r
         errors.push(`Row ${idx + 1}: unknown or missing asset_id (${assetId || 'empty'})`);
         continue;
       }
+
+      const rawTs = r.timestamp ? String(r.timestamp).trim() : new Date().toISOString();
+      const parsedDate = new Date(rawTs);
+      if (Number.isNaN(parsedDate.getTime())) {
+        skipped += 1;
+        errors.push(`Row ${idx + 1}: invalid timestamp (${rawTs})`);
+        continue;
+      }
+      const isoTs = parsedDate.toISOString();
+
+      const deviceId = r.device_id ? String(r.device_id).trim() : null;
+      const rawSeq = r.sequence_number;
+      const seqNum =
+        rawSeq !== undefined && rawSeq !== null && rawSeq !== '' && Number.isInteger(Number(rawSeq)) && Number(rawSeq) >= 0
+          ? Number(rawSeq)
+          : null;
+
+      if (deviceId && seqNum !== null) {
+        const dup = await queryOne(
+          'SELECT device_id FROM sensor_readings WHERE organisation_id = ? AND device_id = ? AND sequence_number = ? LIMIT 1',
+          [orgId, deviceId, seqNum],
+          orgId
+        );
+        if (dup) {
+          duplicates += 1;
+          continue;
+        }
+      }
+
+      const { effectiveQuality, sanitized } = evaluateBatchRowQuality(r);
+      if (effectiveQuality === 'BAD') flaggedBad += 1;
+
       await execute(
         `INSERT INTO sensor_readings (
           organisation_id, asset_id, device_id, sequence_number, quality_flag,
@@ -120,31 +203,40 @@ sensorsRouter.post('/ingest/batch', requireRole(['ADMIN', 'OPERATOR']), async (r
         [
           orgId,
           assetId,
-          r.device_id ?? null,
-          r.sequence_number ?? null,
-          r.quality_flag || 'GOOD',
-          r.timestamp || new Date().toISOString(),
-          r.temperature ?? null,
-          r.winding_temperature ?? null,
-          r.hotspot_temperature ?? null,
-          r.oil_temperature ?? null,
-          r.load_percent ?? null,
-          r.current_a ?? null,
-          r.voltage_kv ?? null,
-          r.power_factor ?? null,
-          r.harmonic_distortion ?? null,
-          r.current_unbalance ?? null,
-          r.voltage_unbalance ?? null,
+          deviceId,
+          seqNum,
+          effectiveQuality,
+          isoTs,
+          sanitized.temperature,
+          sanitized.winding_temperature,
+          sanitized.hotspot_temperature,
+          sanitized.oil_temperature,
+          sanitized.load_percent,
+          sanitized.current_a,
+          sanitized.voltage_kv,
+          sanitized.power_factor,
+          sanitized.harmonic_distortion,
+          sanitized.current_unbalance,
+          sanitized.voltage_unbalance,
         ],
         orgId
       );
+
+      const bucketHour = toHourBucket(isoTs);
+      affectedBuckets.set(`${assetId}|${bucketHour}`, { assetId, bucketHour });
       ingested += 1;
+    }
+
+    for (const { assetId, bucketHour } of affectedBuckets.values()) {
+      await recomputeHourlyBucket(orgId, assetId, bucketHour);
     }
 
     return res.status(201).json({
       status: 'ok',
       ingested,
+      duplicates,
       skipped,
+      flagged_bad: flaggedBad,
       errors: errors.slice(0, 10),
       mode: 'LIVE_INGEST',
     });
@@ -304,7 +396,7 @@ sensorsRouter.get('/:assetId/hourly', async (req, res, next) => {
       orgId
     );
 
-    return res.json({ data: rows.reverse(), count: rows.length, retention_days: 90 });
+    return res.json({ data: rows.reverse(), count: rows.length, retention_days: DEFAULT_RAW_RETENTION_DAYS });
   } catch (err) {
     next(err);
   }

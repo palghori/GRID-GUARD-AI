@@ -40,13 +40,13 @@ function verifyDeviceKey(key: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(actual, expected);
 }
 
-function toHourBucket(isoTimestamp: string): string {
+export function toHourBucket(isoTimestamp: string): string {
   const d = new Date(isoTimestamp);
   d.setUTCMinutes(0, 0, 0);
   return d.toISOString();
 }
 
-async function recomputeHourlyBucket(orgId: string, assetId: string, bucketHour: string): Promise<void> {
+export async function recomputeHourlyBucket(orgId: string, assetId: string, bucketHour: string): Promise<void> {
   const startMs = new Date(bucketHour).getTime();
   const endIso = new Date(startMs + 3600_000).toISOString();
 
