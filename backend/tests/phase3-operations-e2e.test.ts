@@ -16,6 +16,7 @@ import { devicesRouter, ingestRouter } from '../src/routes/devices';
 import { incidentsRouter } from '../src/routes/incidents';
 import { workOrdersRouter } from '../src/routes/workOrders';
 import { buildScenarioEnvelope } from '../src/simulator';
+import { dispatchNotification } from '../src/services/notifications';
 
 let server: http.Server;
 let baseUrl: string;
@@ -274,4 +275,49 @@ test('Phase 3 exit check: simulated fault flows from reading to closed work orde
     headers: { Cookie: otherOrgCookie },
   });
   assert.equal(crossPdf.status, 404);
+});
+
+test('free Telegram notification channel skips safely when unconfigured and dispatches when set', async () => {
+  const prevToken = process.env.TELEGRAM_BOT_TOKEN;
+  const prevChat = process.env.TELEGRAM_CHAT_ID;
+  const prevFetch = globalThis.fetch;
+  try {
+    delete process.env.TELEGRAM_BOT_TOKEN;
+    delete process.env.TELEGRAM_CHAT_ID;
+    const skipped = await dispatchNotification({
+      organisationId: 'ORG-P3-A',
+      channel: 'TELEGRAM',
+      recipient: '',
+      eventType: 'ALERT_CREATED',
+      body: 'Test telegram alert',
+    });
+    assert.equal(skipped.status, 'SKIPPED');
+    assert.equal(skipped.provider, 'noop');
+
+    process.env.TELEGRAM_BOT_TOKEN = 'test-bot-token';
+    process.env.TELEGRAM_CHAT_ID = '123456789';
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ ok: true, result: { message_id: 77 } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })) as typeof fetch;
+
+    const sent = await dispatchNotification({
+      organisationId: 'ORG-P3-A',
+      channel: 'TELEGRAM',
+      recipient: '123456789',
+      eventType: 'ALERT_CREATED',
+      subject: '[CRITICAL] TX-1001',
+      body: 'Overload 114.5%',
+    });
+    assert.equal(sent.status, 'SENT');
+    assert.equal(sent.provider, 'telegram-bot');
+    assert.equal(sent.provider_message_id, '77');
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevToken === undefined) delete process.env.TELEGRAM_BOT_TOKEN;
+    else process.env.TELEGRAM_BOT_TOKEN = prevToken;
+    if (prevChat === undefined) delete process.env.TELEGRAM_CHAT_ID;
+    else process.env.TELEGRAM_CHAT_ID = prevChat;
+  }
 });

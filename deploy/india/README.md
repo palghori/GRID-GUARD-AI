@@ -5,9 +5,14 @@ This directory packages everything needed to migrate **Express Core API + Eclips
 ## Recommended India Host Options
 | Provider | Region | Sizing (500 DTs) | Approx. Cost |
 | --- | --- | --- | --- |
+| **Oracle Cloud Always Free** *(Best \$0 option)* | Mumbai (`ap-mumbai-1`) or Hyderabad (`ap-hyderabad-1`) | **ARM Ampere A1: 2 OCPU, 12 GB RAM** (or AMD micro) | **\$0 / mo forever** *(card for identity check only; start smaller e.g. 1 OCPU / 6 GB if host capacity is full)* |
 | **AWS Lightsail / EC2** | Mumbai (`ap-south-1`) | 2 vCPU, 2 GB RAM, Ubuntu 24.04 | ~\$12–\$15 / mo |
 | **DigitalOcean Droplet** | Bengaluru (`blr1`) | 2 vCPU, 2 GB RAM, Ubuntu 24.04 | ~\$12–\$18 / mo |
 | **Google Cloud Compute** | Mumbai (`asia-south1`) | `e2-small` (2 GB RAM) | ~\$14 / mo |
+
+> **Free alert alternative:** Add `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (from `@BotFather`, **\$0 forever**, no DLT/TRAI SMS registration or card needed) as an instant alternative to paid WhatsApp Business / SMS gateways.
+
+> **Free pre-VAPT scanning:** Run `.github/workflows/security-scan.yml` (Trivy + `npm audit`) manually or on its weekly schedule for zero-cost vulnerability/secret/misconfig checks. *(A signed CERT-In clearance certificate for DISCOM procurement still requires a paid certified auditor.)*
 
 *(Firewall inbound rules: allow TCP `80`, `443`, `8883`, and SSH `22` restricted to your IP.)*
 

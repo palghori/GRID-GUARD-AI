@@ -229,7 +229,7 @@ function runMigrations(target: Database.Database): void {
         CREATE TABLE IF NOT EXISTS notification_log (
           notification_id     TEXT PRIMARY KEY,
           organisation_id     TEXT NOT NULL REFERENCES organisations(organisation_id) ON DELETE CASCADE,
-          channel             TEXT NOT NULL CHECK(channel IN ('EMAIL','WHATSAPP','SMS')),
+          channel             TEXT NOT NULL CHECK(channel IN ('EMAIL','WHATSAPP','SMS','TELEGRAM')),
           recipient           TEXT NOT NULL,
           event_type          TEXT NOT NULL,
           entity_id           TEXT,
