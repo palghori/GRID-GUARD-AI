@@ -26,11 +26,14 @@
     "express": "^4.21.2",
     "helmet": "^8.0.0",
     "morgan": "^1.10.0",
+    "mqtt": "^5.18.1",
+    "pg": "^8.23.1",
     "typescript": "^5.7.0",
     "uuid": "^11.1.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "tsx": "^4.19.0"
   }
 }
