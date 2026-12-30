@@ -109,7 +109,7 @@ alertsRouter.post('/:id/create-work-order', requireRole(['ADMIN', 'OPERATOR']), 
   try {
     const orgId = getTenantId(req);
     const actorId = getActorId(req);
-    const alertId = req.params.id;
+    const alertId = String(req.params.id);
 
     const alert = await queryOne<Record<string, any>>(
       'SELECT * FROM alerts WHERE alert_id = ? AND organisation_id = ?',
