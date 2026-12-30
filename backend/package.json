@@ -11,7 +11,7 @@
     "simulate": "tsx src/simulator.ts",
     "simulate:soak": "SIM_MODE=soak tsx src/simulator.ts",
     "maintenance": "tsx src/services/maintenance.ts",
-    "test": "DB_PATH=:memory: tsx --test tests/tenant-isolation.test.ts tests/auth-flows.test.ts tests/telemetry-pipeline.test.ts tests/infra-and-soak.test.ts tests/pg-query-layer.test.ts tests/phase2-maintenance-and-mqtt.test.ts"
+    "test": "DB_PATH=:memory: tsx --test tests/tenant-isolation.test.ts tests/auth-flows.test.ts tests/telemetry-pipeline.test.ts tests/infra-and-soak.test.ts tests/pg-query-layer.test.ts tests/phase2-maintenance-and-mqtt.test.ts tests/phase3-operations-e2e.test.ts"
   },
   "dependencies": {
     "@types/better-sqlite3": "^7.6.12",

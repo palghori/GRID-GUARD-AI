@@ -18,6 +18,7 @@ import { incidentsRouter } from './routes/incidents';
 import { workOrdersRouter } from './routes/workOrders';
 import { crewsRouter } from './routes/crews';
 import { alertsRouter } from './routes/alerts';
+import { auditRouter } from './routes/audit';
 import { thresholdsRouter } from './routes/thresholds';
 import { healthRouter } from './routes/health';
 import { weatherRouter } from './routes/weather';
@@ -109,6 +110,7 @@ const mountApiRoutes = (base: string) => {
   app.use(`${base}/work-orders`, requireAuth, workOrdersRouter);
   app.use(`${base}/crews`, requireAuth, crewsRouter);
   app.use(`${base}/alerts`, requireAuth, alertsRouter);
+  app.use(`${base}/audit`, requireAuth, auditRouter);
   app.use(`${base}/thresholds`, requireAuth, thresholdsRouter);
   app.use(`${base}/health-scores`, requireAuth, healthRouter);
   app.use(`${base}/weather`, requireAuth, weatherRouter);
