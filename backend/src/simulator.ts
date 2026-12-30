@@ -149,6 +149,73 @@ export async function sendEnvelopeBatch(
   return { accepted, duplicate, failed };
 }
 
+export function buildMqttTopic(organisationId: string, deviceId: string): string {
+  return `gridguard/${organisationId}/devices/${deviceId}/telemetry`;
+}
+
+export async function sendEnvelopeBatchMqtt(params: {
+  mqttUrl: string;
+  organisationId: string;
+  deviceKey: string;
+  envelopes: TelemetryEnvelope[];
+  username?: string;
+  password?: string;
+  clientId?: string;
+}): Promise<{ published: number; failed: number; topic: string }> {
+  let mqtt: any;
+  try {
+    mqtt = require('mqtt');
+  } catch {
+    throw new Error('Package "mqtt" is not installed. Run `npm install mqtt` (or `--no-save mqtt`) in backend/.');
+  }
+
+  const isTls = /^mqtts:\/\//i.test(params.mqttUrl);
+  const client = mqtt.connect(params.mqttUrl, {
+    clientId: params.clientId || `gridguard-sim-${process.pid}-${Date.now()}`,
+    username: params.username || undefined,
+    password: params.password || undefined,
+    ...(isTls ? { rejectUnauthorized: true } : {}),
+  });
+
+  let published = 0;
+  let failed = 0;
+  let lastTopic = '';
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('MQTT connect timeout after 15s')), 15_000);
+      client.once('connect', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      client.once('error', (err: Error) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+
+    for (const env of params.envelopes) {
+      lastTopic = buildMqttTopic(params.organisationId, env.device_id);
+      const payload = JSON.stringify({ ...env, device_key: params.deviceKey });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          client.publish(lastTopic, payload, { qos: 1 }, (err?: Error) => {
+            if (err) reject(err);
+            else resolve();
+          });
+        });
+        published += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+  } finally {
+    client.end(true);
+  }
+
+  return { published, failed, topic: lastTopic };
+}
+
 /**
  * Multi-device soak-test runner (supports 500+ simulated transformers).
  * Simulates periodic forced disconnects by buffering frames per device and
@@ -296,6 +363,29 @@ async function runCli() {
       new Date(Date.now() - (count - idx) * 60_000).toISOString()
     )
   );
+
+  const transport = (process.env.SIM_TRANSPORT || (process.argv.includes('--mqtt') ? 'mqtt' : 'http')).toLowerCase();
+  if (transport === 'mqtt') {
+    const mqttUrl = process.env.MQTT_URL?.trim() || '';
+    const orgId = process.env.ORG_ID?.trim() || '';
+    if (!mqttUrl || !orgId) {
+      console.error(
+        'Usage (mqtt): SIM_TRANSPORT=mqtt MQTT_URL=mqtts://... ORG_ID=... DEVICE_ID=... DEVICE_KEY=... ASSET_ID=... [MQTT_USERNAME=...] npm run simulate'
+      );
+      process.exit(1);
+    }
+    const summary = await sendEnvelopeBatchMqtt({
+      mqttUrl,
+      organisationId: orgId,
+      deviceKey,
+      envelopes: buffer,
+      username: process.env.MQTT_USERNAME,
+      password: process.env.MQTT_PASSWORD,
+    });
+    console.log(`[SIM-MQTT] scenario=${scenario} sent=${buffer.length}`, summary);
+    if (summary.failed > 0) process.exit(1);
+    return;
+  }
 
   const summary = await sendEnvelopeBatch(`${apiBase}/api/v1/ingest/telemetry`, deviceKey, buffer);
   console.log(`[SIM] scenario=${scenario} sent=${buffer.length}`, summary);
