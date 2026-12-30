@@ -2,7 +2,7 @@ import { v4 as uuid } from 'uuid';
 import { execute } from '../db/query';
 import { sendEmail } from './mailer';
 
-export type NotificationChannel = 'EMAIL' | 'WHATSAPP' | 'SMS';
+export type NotificationChannel = 'EMAIL' | 'WHATSAPP' | 'SMS' | 'TELEGRAM';
 
 export interface NotificationDispatchInput {
   organisationId: string;
@@ -102,10 +102,45 @@ async function sendSms(to: string, body: string): Promise<{
   }
 }
 
+async function sendTelegram(chatId: string, body: string): Promise<{
+  status: 'SENT' | 'SKIPPED' | 'FAILED';
+  provider: string;
+  messageId?: string;
+  error?: string;
+}> {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const targetChat = chatId || process.env.TELEGRAM_CHAT_ID?.trim() || '';
+  if (!botToken || !targetChat) {
+    return { status: 'SKIPPED', provider: 'noop' };
+  }
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: targetChat, text: body }),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return { status: 'FAILED', provider: 'telegram-bot', error: `HTTP ${res.status}: ${errText.slice(0, 180)}` };
+    }
+    const json = (await res.json().catch(() => null)) as { result?: { message_id?: number } } | null;
+    return {
+      status: 'SENT',
+      provider: 'telegram-bot',
+      messageId: json?.result?.message_id != null ? String(json.result.message_id) : undefined,
+    };
+  } catch (err) {
+    return {
+      status: 'FAILED',
+      provider: 'telegram-bot',
+      error: err instanceof Error ? err.message : 'Telegram dispatch error',
+    };
+  }
+}
+
 /**
- * Dispatches an outbound notification on EMAIL, WHATSAPP, or SMS and records
- * the exact delivery status inside `notification_log` (gracefully skipping when
- * a provider key is not configured so workflows never crash).
+ * Dispatches an outbound notification on EMAIL, WHATSAPP, SMS, or free TELEGRAM
+ * and records the exact delivery status inside `notification_log`.
  */
 export async function dispatchNotification(
   input: NotificationDispatchInput
@@ -134,6 +169,12 @@ export async function dispatchNotification(
     provider = wa.provider;
     messageId = wa.messageId;
     error = wa.error;
+  } else if (input.channel === 'TELEGRAM') {
+    const tg = await sendTelegram(input.recipient, input.subject ? `${input.subject}\n\n${input.body}` : input.body);
+    status = tg.status;
+    provider = tg.provider;
+    messageId = tg.messageId;
+    error = tg.error;
   } else {
     const sms = await sendSms(input.recipient, input.body);
     status = sms.status;
@@ -218,6 +259,19 @@ export async function notifyAlertEvent(params: {
       body: params.body,
     },
   ];
+
+  // Only attempt Telegram when configured so existing deployments stay compatible prior to migration 007
+  if (process.env.TELEGRAM_BOT_TOKEN?.trim() && process.env.TELEGRAM_CHAT_ID?.trim()) {
+    channels.push({
+      organisationId: params.organisationId,
+      channel: 'TELEGRAM',
+      recipient: process.env.TELEGRAM_CHAT_ID.trim(),
+      eventType: params.eventType,
+      entityId: params.entityId,
+      subject: params.subject,
+      body: params.body,
+    });
+  }
 
   const results: NotificationDispatchResult[] = [];
   for (const ch of channels) {
